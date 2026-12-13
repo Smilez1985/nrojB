@@ -105,7 +105,7 @@ def test_der():
         return 0
 
     schluessel = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "pruef.local")])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "router.example")])
     jetzt = datetime.datetime.now(datetime.timezone.utc)
     zert = (x509.CertificateBuilder()
             .subject_name(name).issuer_name(name)
@@ -113,7 +113,7 @@ def test_der():
             .serial_number(x509.random_serial_number())
             .not_valid_before(jetzt - datetime.timedelta(days=1))
             .not_valid_after(jetzt + datetime.timedelta(days=12))
-            .add_extension(x509.SubjectAlternativeName([x509.DNSName("pruef.local")]), False)
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName("router.example")]), False)
             .sign(schluessel, hashes.SHA256()))
     der = zert.public_bytes(serialization.Encoding.DER)
 
@@ -123,7 +123,7 @@ def test_der():
     fehler += pruefe(gelesen.get("tage_bis_ablauf") in (11, 12),
                      f"Restlaufzeit {gelesen.get('tage_bis_ablauf')} Tage")
     fehler += pruefe(gelesen.get("selbstsigniert") is True, "selbstsigniert erkannt")
-    fehler += pruefe("pruef.local" in gelesen.get("sans", []), f"SAN: {gelesen.get('sans')}")
+    fehler += pruefe("router.example" in gelesen.get("sans", []), f"SAN: {gelesen.get('sans')}")
     fehler += pruefe(webcheck.zertifikat_aus_der(b"kaputt").get("lesbar") is False,
                      "unbrauchbare Bytes ergeben lesbar=False, keine Ausnahme")
     return fehler
