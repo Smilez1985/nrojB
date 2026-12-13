@@ -1,20 +1,20 @@
-"""nsecheck.py - nmaps sichere Skripte als Messung, nicht als Urteil.
+"""nsecheck.py - nmap's safe scripts as a measurement, not as a verdict.
 
-Es gibt Protokolle, an denen andere fünfzehn Jahre gearbeitet haben. SSH ist
-das beste Beispiel: nmaps `ssh2-enum-algos` liest die Algorithmenlisten eines
-Servers aus dem ersten Aushandeln - ohne Anmeldung, ohne Nutzlast. Das selbst
-nachzubauen waere Wochen Arbeit fuer ein Ergebnis, das schlechter ist.
+There are protocols other people have worked on for fifteen years. SSH is the
+best example: nmap's `ssh2-enum-algos` reads a server's algorithm lists from the
+first negotiation - without a login, without a payload. Rebuilding that
+ourselves would be weeks of work for a worse result.
 
-Zwei Regeln, die aus dem Design folgen (§9b):
+Two rules that follow from the design (§9b):
 
-  * **Nur Kategorie `safe`.** Kein `vuln`, kein `brute`. Was hier laeuft, ist
-    ein Aushandeln, kein Angriff.
-  * **Die Ausgabe ist eine Messung, die Formulierung ist unsere.** Meldet ein
-    Skript "vulnerable", wird das zitiert, nicht uebernommen.
+  * **Category `safe` only.** No `vuln`, no `brute`. What runs here is a
+    negotiation, not an attack.
+  * **The output is a measurement, the wording is ours.** If a script says
+    "vulnerable", that is quoted, not adopted.
 
-Was hier NICHT passiert: nmap wird mit fester Skriptliste aufgerufen, das XML
-gelesen und in Zeilen uebersetzt. Ein fehlendes Skript oder ein fehlendes nmap
-ist ein Befund, kein Schweigen.
+What does NOT happen here: nmap is called with a fixed script list, the XML is
+read and translated into lines. A missing script or a missing nmap is a finding,
+not silence.
 """
 
 import shutil
@@ -22,12 +22,12 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 STANDARD_PORT = 22
-SKRIPTE = ("ssh2-enum-algos",)
+SCRIPTS = ("ssh2-enum-algos",)
 
-# Algorithmen, die heute als schwach gelten. Kurz gehalten und begruendet:
-# SHA-1 in KEX und Signaturen (Terrapin, SHAttered), CBC-Modi (Padding-Orakel),
-# arcfour/3des/des (gebrochen bzw. zu kurz), MD5-MACs.
-SCHWACHE = {
+# Algorithms considered weak today, kept short and justified: SHA-1 in KEX and
+# signatures (Terrapin, SHAttered), CBC modes (padding oracles), arcfour/3des/des
+# (broken or too short), MD5 MACs.
+WEAK = {
     "kex_algorithms": {
         "diffie-hellman-group1-sha1", "diffie-hellman-group14-sha1",
         "diffie-hellman-group-exchange-sha1", "rsa1024-sha1",
@@ -45,134 +45,134 @@ SCHWACHE = {
 }
 KEX_STRICT = "kex-strict-s-v00@openssh.com"
 
-LESBARE_NAMEN = {
-    "kex_algorithms": "Schlüsselaustausch",
-    "server_host_key_algorithms": "Hostschlüssel",
-    "encryption_algorithms": "Verschlüsselung",
-    "mac_algorithms": "Nachrichten-Authentisierung",
+READABLE = {
+    "kex_algorithms": "key exchange",
+    "server_host_key_algorithms": "host key",
+    "encryption_algorithms": "encryption",
+    "mac_algorithms": "message authentication",
 }
 
 
-def werkzeug_da():
-    """Ist nmap da? Fehlen ist ein Befund, kein stiller Ausfall."""
+def tool_present():
+    """Is nmap there? Missing is a finding, not a silent outage."""
     return shutil.which("nmap") is not None
 
 
-def befehl(host, port=STANDARD_PORT, skripte=SKRIPTE):
-    """Die Kommandozeile, Zeichen fuer Zeichen nachpruefbar (auch im Test)."""
+def command(host, port=STANDARD_PORT, scripts=SCRIPTS):
+    """The command line, verifiable character by character (in tests too)."""
     return ["nmap", "-Pn", "-n", "-T3", "-p", str(port),
-            "--script", ",".join(skripte),
+            "--script", ",".join(scripts),
             "--script-timeout", "20s", "--host-timeout", "60s",
             "-oX", "-", host]
 
 
-def ausfuehren(host, port=STANDARD_PORT, skripte=SKRIPTE, timeout=90):
-    """nmap starten. Nie eine Ausnahme nach aussen."""
-    ergebnis = {"ok": False, "xml": "", "fehler": ""}
-    if not werkzeug_da():
-        ergebnis["fehler"] = "nmap nicht installiert"
-        return ergebnis
+def run_nmap(host, port=STANDARD_PORT, scripts=SCRIPTS, timeout=90):
+    """Start nmap. Never raises."""
+    result = {"ok": False, "xml": "", "error": ""}
+    if not tool_present():
+        result["error"] = "nmap is not installed"
+        return result
     try:
-        lauf = subprocess.run(befehl(host, port, skripte), capture_output=True,
-                              text=True, timeout=timeout)
+        finished = subprocess.run(command(host, port, scripts), capture_output=True,
+                                  text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
-        ergebnis["fehler"] = "Zeitüberschreitung"
-        return ergebnis
-    except OSError as fehler:
-        ergebnis["fehler"] = str(fehler)[:80]
-        return ergebnis
-    if lauf.returncode != 0:
-        ergebnis["fehler"] = (lauf.stderr or "nmap endete mit Fehler").strip()[:120]
-        return ergebnis
-    ergebnis["ok"] = True
-    ergebnis["xml"] = lauf.stdout
-    return ergebnis
+        result["error"] = "timeout"
+        return result
+    except OSError as error:
+        result["error"] = str(error)[:80]
+        return result
+    if finished.returncode != 0:
+        result["error"] = (finished.stderr or "nmap exited with an error").strip()[:120]
+        return result
+    result["ok"] = True
+    result["xml"] = finished.stdout
+    return result
 
 
-def auswerten(xml_text):
-    """Aus dem XML die Tabellen je Skript ziehen: {skript: {tabelle: [werte]}}."""
-    ergebnis = {"skripte": {}, "fehler": ""}
+def parse(xml_text):
+    """Pull the tables per script out of the XML: {script: {table: [values]}}."""
+    result = {"scripts": {}, "error": ""}
     if not xml_text or "<nmaprun" not in xml_text:
-        ergebnis["fehler"] = "keine nmap-Ausgabe"
-        return ergebnis
+        result["error"] = "no nmap output"
+        return result
     try:
-        baum = ET.fromstring(xml_text)
-    except ET.ParseError as fehler:
-        ergebnis["fehler"] = f"XML unlesbar: {fehler}"[:100]
-        return ergebnis
+        tree = ET.fromstring(xml_text)
+    except ET.ParseError as error:
+        result["error"] = f"XML unreadable: {error}"[:100]
+        return result
 
-    # Skripte haengen je nach Art am Port oder am Host.
-    for knoten in baum.iter():
-        if knoten.tag != "script":
+    # Depending on the script, results hang off the port or off the host.
+    for node in tree.iter():
+        if node.tag != "script":
             continue
-        name = knoten.get("id") or ""
-        tabellen = {}
-        for tabelle in knoten.findall("table"):
-            schluessel = tabelle.get("key") or ""
-            tabellen[schluessel] = [(e.text or "").strip()
-                                    for e in tabelle.findall("elem")]
-        ergebnis["skripte"][name] = tabellen
-    return ergebnis
+        name = node.get("id") or ""
+        tables = {}
+        for table in node.findall("table"):
+            key = table.get("key") or ""
+            tables[key] = [(element.text or "").strip()
+                           for element in table.findall("elem")]
+        result["scripts"][name] = tables
+    return result
 
 
-def pruefe(host, port=STANDARD_PORT, timeout=90):
-    """Ein SSH-Dienst, eine Messung. Ergebnis als Dict."""
-    ergebnis = {"host": host, "port": port, "erreichbar": False, "fehler": "",
-                "algos": {}, "skripte": [], "werkzeug": werkzeug_da()}
-    lauf = ausfuehren(host, port, timeout=timeout)
-    if not lauf["ok"]:
-        ergebnis["fehler"] = lauf["fehler"] or "nmap ohne Ausgabe"
-        return ergebnis
-    gelesen = auswerten(lauf["xml"])
-    if gelesen["fehler"]:
-        ergebnis["fehler"] = gelesen["fehler"]
-        return ergebnis
-    ergebnis["skripte"] = sorted(gelesen["skripte"])
-    algo = gelesen["skripte"].get("ssh2-enum-algos")
-    if algo is None:
-        ergebnis["fehler"] = "Skript ssh2-enum-algos hat nichts geliefert"
-        return ergebnis
-    ergebnis["erreichbar"] = True
-    ergebnis["algos"] = algo
-    return ergebnis
+def probe(host, port=STANDARD_PORT, timeout=90):
+    """One SSH service, one measurement. Result as a dict."""
+    result = {"host": host, "port": port, "reachable": False, "error": "",
+              "algos": {}, "scripts": [], "tool": tool_present()}
+    finished = run_nmap(host, port, timeout=timeout)
+    if not finished["ok"]:
+        result["error"] = finished["error"] or "nmap without output"
+        return result
+    read = parse(finished["xml"])
+    if read["error"]:
+        result["error"] = read["error"]
+        return result
+    result["scripts"] = sorted(read["scripts"])
+    algos = read["scripts"].get("ssh2-enum-algos")
+    if algos is None:
+        result["error"] = "script ssh2-enum-algos delivered nothing"
+        return result
+    result["reachable"] = True
+    result["algos"] = algos
+    return result
 
 
-def befunde(ergebnis):
-    """Was daraus folgt - als Zeilen, die ein Mensch lesen kann."""
-    ergebnis = ergebnis or {}
-    if not ergebnis.get("werkzeug", werkzeug_da()):
-        return [{"pruefung": "ssh", "schwere": "hinweis",
-                 "text": ("nmap ist nicht installiert - die SSH-Algorithmen wurden "
-                          "nicht geprüft. Fehlen ist nicht sauber.")}]
-    if not ergebnis.get("erreichbar"):
-        return [{"pruefung": "ssh", "schwere": "hinweis",
-                 "text": ("Port 22 war offen, die Algorithmen liessen sich aber nicht "
-                          "auslesen: " + (ergebnis.get("fehler") or "ohne Angabe") +
-                          " - geprüft wurde nichts.")}]
+def findings(result):
+    """What follows from it - as lines a human can read."""
+    result = result or {}
+    if not result.get("tool", tool_present()):
+        return [{"check": "ssh", "severity": "notice",
+                 "text": ("nmap is not installed - the SSH algorithms were not "
+                          "checked. Missing is not clean.")}]
+    if not result.get("reachable"):
+        return [{"check": "ssh", "severity": "notice",
+                 "text": ("Port 22 was open, but the algorithms could not be read: " +
+                          (result.get("error") or "no reason given") +
+                          " - nothing was checked.")}]
 
-    algos = ergebnis.get("algos") or {}
-    zeilen = []
-    schwach = []
-    for tabelle, verboten in SCHWACHE.items():
-        for wert in algos.get(tabelle) or []:
-            if wert in verboten:
-                schwach.append(f"{LESBARE_NAMEN.get(tabelle, tabelle)}: {wert}")
-    if schwach:
-        zeilen.append({"pruefung": "ssh", "schwere": "hinweis",
-                       "text": ("Der SSH-Dienst bietet Algorithmen an, die als gebrochen "
-                                "gelten (" + "; ".join(schwach) + "). Ein Netz, das "
-                                "mitliest, kann die Sitzung damit entschlüsseln oder "
-                                "sich dazwischenschalten.")})
+    algos = result.get("algos") or {}
+    lines = []
+    weak = []
+    for table, forbidden in WEAK.items():
+        for value in algos.get(table) or []:
+            if value in forbidden:
+                weak.append(f"{READABLE.get(table, table)}: {value}")
+    if weak:
+        lines.append({"check": "ssh", "severity": "notice",
+                      "text": ("The SSH service offers algorithms that are considered "
+                               "broken (" + "; ".join(weak) + "). A network that "
+                               "listens in can decrypt or hijack the session with "
+                               "them.")})
 
     kex = algos.get("kex_algorithms") or []
     if kex and KEX_STRICT not in kex:
-        zeilen.append({"pruefung": "ssh", "schwere": "hinweis",
-                       "text": ("Kein strict-kex (Terrapin-Schutz) ausgehandelt - ein "
-                                "Angreifer im Netz kann Bytes in die Sitzung schieben, "
-                                "bevor die Verschlüsselung greift.")})
+        lines.append({"check": "ssh", "severity": "notice",
+                      "text": ("No strict-kex (Terrapin protection) negotiated - an "
+                               "attacker in the network can push bytes into the session "
+                               "before encryption starts.")})
 
-    if not zeilen:
-        zeilen.append({"pruefung": "ssh", "schwere": "ok",
-                       "text": ("SSH bietet nur aktuelle Algorithmen an und beherrscht "
-                                "strict-kex (Terrapin-Schutz).")})
-    return zeilen
+    if not lines:
+        lines.append({"check": "ssh", "severity": "ok",
+                      "text": ("SSH offers current algorithms only and supports "
+                               "strict-kex (Terrapin protection).")})
+    return lines

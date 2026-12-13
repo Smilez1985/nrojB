@@ -1,0 +1,32 @@
+# Translation state
+
+This repository is English throughout - that is the rule, not a preference. It
+started as a copy of the Bjorn fork, and the fork had grown German in its own
+parts. The translation is a work item with a progress list, not a claim.
+
+## Done
+
+- `README.md`, `LICENSE` - rewritten for nrojb, Bjorn credited.
+- `dnscheck.py`, `tests/test_dnscheck.py` - recursion, DNSSEC (two probes),
+  rebinding per range.
+- `nsecheck.py`, `tests/test_nsecheck.py` - nmap's safe scripts, SSH algorithms.
+
+Convention from those two: a check module offers `probe(host, port, timeout)`
+returning a dict and `findings(result)` returning a list of
+`{"check", "severity", "text"}` with severities `high`, `notice`, `ok`.
+
+## Open
+
+- `pruefer.py`, `smbcheck.py`, `webcheck.py`, `findings.py`, `report.py`,
+  `reaktion.py`, `portstand.py`, `parallel.py`, `takt.py`, `shared.py` - their
+  own German texts and the finding keys (`ziel`, `pruefung`, `schwere`,
+  `gemessen`) still German.
+- Everything upstream brought: `actions/`, `display.py`, `orchestrator.py`,
+  `webapp.py`, `web/` - comments partly French, UI partly German, entry point
+  still `Bjorn.py` with class names carrying the old name.
+- `blaupause/design.md`, `roadmap.md`, `changelog.md` - English, but still
+  written from the fork's point of view ("this fork", "upstream"). Needs the
+  nrojb voice.
+- `INSTALL.md`, `CONTRIBUTING.md`, `DEVELOPMENT.md`, `SECURITY.md`,
+  `CODE_OF_CONDUCT.md` - upstream files, mention Bjorn as if it were this
+  project.

@@ -104,20 +104,20 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
                                         "security_mode": ergebnis.get("security_mode")}})
 
     if not nur_web and DNS_PORT in offen:
-        ergebnis = dnscheck.pruefe(ip, timeout=timeout)
-        for zeile in dnscheck.befunde(ergebnis):
+        ergebnis = dnscheck.probe(ip, timeout=timeout)
+        for zeile in dnscheck.findings(ergebnis):
             zeilen.append({"ip": ip, "ziel": f"{ip}:{DNS_PORT}",
-                           "pruefung": zeile["pruefung"], "schwere": zeile["schwere"],
+                           "pruefung": zeile["check"], "schwere": zeile["severity"],
                            "text": zeile["text"],
                            "gemessen": {"rekursion": ergebnis.get("rekursion"),
                                         "dnssec": ergebnis.get("dnssec"),
                                         "version": ergebnis.get("version")}})
 
     if not nur_web and SSH_PORT in offen:
-        ergebnis = nsecheck.pruefe(ip, int(SSH_PORT), timeout=timeout * 20)
-        for zeile in nsecheck.befunde(ergebnis):
+        ergebnis = nsecheck.probe(ip, int(SSH_PORT), timeout=timeout * 20)
+        for zeile in nsecheck.findings(ergebnis):
             zeilen.append({"ip": ip, "ziel": f"{ip}:{SSH_PORT}",
-                           "pruefung": zeile["pruefung"], "schwere": zeile["schwere"],
+                           "pruefung": zeile["check"], "schwere": zeile["severity"],
                            "text": zeile["text"],
                            "gemessen": {"kex": (ergebnis.get("algos") or {}).get("kex_algorithms")}})
 
