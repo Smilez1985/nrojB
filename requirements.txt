@@ -1,0 +1,27 @@
+# requirements.txt - was auf dem Referenzgerät wirklich läuft.
+#
+# Aufgenommen am 12.12.2026 aus dem venv auf 192.0.2.148, nicht aus einer
+# Vermutung. Vorher stand hier ein Stand von November 2022 (Pillow 9.4.0), den
+# das Gerät nie benutzt hat: dort lief Pillow 13.0.0. Wer nach dieser Datei
+# installierte, bekam also ein anderes Programm als das, was getestet war.
+#
+# Gegenprobe auf dem Gerät:
+#     venv/bin/python tools/pruefe_abhaengigkeiten.py
+#
+# Nicht per pip, sondern aus dem Betriebssystem:
+#     gpiozero (python3-gpiozero) - liefert die Pins für die Anzeige
+#     RPi.GPIO wird nicht gebraucht; der alte Pin lief über gpiozero/lgpio.
+spidev==3.8
+Pillow==13.0.0
+numpy==2.5.5
+rich==15.0.0
+pandas==3.1.2
+netifaces==0.11.0
+ping3==5.1.6
+get-mac==0.9.2
+paramiko==5.1.0
+smbprotocol==1.17.0
+pysmb==1.2.15
+pymysql==1.2.4
+sqlalchemy==2.1.9
+python-nmap==0.7.1

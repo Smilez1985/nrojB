@@ -1,0 +1,259 @@
+"""Prüfer: SMB-Signierung und Web-Oberflächen über das ganze Netz.
+
+Laeuft ohne Testrahmen:  python3 tests/test_pruefer.py
+
+Der Anlass: `smbcheck` und `webcheck` gab es seit dem 04.12.2026, aber niemand
+rief sie auf. Sie lieferten JSON an der Konsole und schwiegen sonst -- kein Lauf
+über alle Hosts, keine Zeile in Befunden oder Bericht. Ein Werkzeug, das niemand
+aufruft, ist ein Kommentar.
+
+Geprueft wird hier das Verhalten des Laufs, nicht das SMB-Protokoll (das macht
+tests/test_smbcheck.py): welche Hosts werden angefasst, was landet in der Ablage,
+was steht im Bericht.
+"""
+
+import json
+import os
+import sys
+import tempfile
+
+WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, WURZEL)
+
+import pruefer  # noqa: E402
+import report  # noqa: E402
+
+
+def pruefe(bedingung, text):
+    print(('  OK   ' if bedingung else '  FEHLER ') + text)
+    return 0 if bedingung else 1
+
+
+class Zaehler:
+    """Ersatz fuer smbcheck/webcheck: zaehlt Aufrufe, gibt feste Antworten."""
+
+    def __init__(self, smb=None, web=None, dns=None, ssh=None):
+        self.smb_aufrufe, self.web_aufrufe, self.dns_aufrufe = [], [], []
+        self.ssh_aufrufe = []
+        self.ssh_antwort = ssh or {"host": "x", "port": 22, "erreichbar": True,
+                                   "fehler": "", "werkzeug": True,
+                                   "algos": {"kex_algorithms": ["curve25519-sha256",
+                                                                "kex-strict-s-v00@openssh.com"],
+                                             "server_host_key_algorithms": ["ssh-ed25519"],
+                                             "encryption_algorithms": ["aes256-ctr"],
+                                             "mac_algorithms": ["hmac-sha2-256"]},
+                                   "skripte": ["ssh2-enum-algos"]}
+        self.dns_antwort = dns or {"host": "x", "port": 53, "erreichbar": True,
+                                   "fehler": "", "rekursion": "offen",
+                                   "dnssec": "nicht", "version": None,
+                                   "kontrollname": "example.com",
+                                   "dnssec_probe": "dnssec-failed.org"}
+        self.smb_antwort = smb or {"erreichbar": True, "signierung": "moeglich",
+                                   "dialekt": "3.0.2", "security_mode": 1}
+        self.web_antwort = web or {"host": "x", "port": 80, "erreichbar": True,
+                                   "tls": None, "http": {"status": 200, "titel": "Test",
+                                                         "anzeige": True,
+                                                         "hinweise": []}}
+
+    def smb(self, host, port=445, timeout=4):
+        self.smb_aufrufe.append((host, port))
+        return dict(self.smb_antwort)
+
+    def web(self, host, port, timeout=4, mit_tls=None):
+        self.web_aufrufe.append((host, port))
+        antwort = json.loads(json.dumps(self.web_antwort))
+        antwort["port"] = port
+        return antwort
+
+    def ssh(self, host, port=22, timeout=4):
+        self.ssh_aufrufe.append((host, port))
+        return json.loads(json.dumps(self.ssh_antwort))
+
+    def dns(self, host, port=53, timeout=4):
+        self.dns_aufrufe.append((host, port))
+        antwort = json.loads(json.dumps(self.dns_antwort))
+        antwort["host"], antwort["port"] = host, port
+        return antwort
+
+
+def mit_ersatz(zaehler):
+    pruefer.smbcheck.pruefe = zaehler.smb
+    pruefer.webcheck.pruefe = zaehler.web
+    pruefer.dnscheck.pruefe = zaehler.dns
+    pruefer.nsecheck.pruefe = zaehler.ssh
+
+
+def test_ssh_wird_nach_den_algorithmen_gefragt():
+    """Port 22 offen: nmap liest die Algorithmen, das Urteil kommt von uns."""
+    fehler = 0
+    zaehler = Zaehler()
+    mit_ersatz(zaehler)
+    zeilen = pruefer.pruefe_host("192.0.2.40", ["22"])
+    fehler += pruefe([a[0] for a in zaehler.ssh_aufrufe] == ["192.0.2.40"],
+                     f"22 wird geprueft (war: {zaehler.ssh_aufrufe})")
+    fehler += pruefe(len(zeilen) == 1 and zeilen[0]["pruefung"] == "ssh"
+                     and zeilen[0]["schwere"] == "ok",
+                     "ein sauberer Dienst ergibt genau eine 'ok'-Zeile")
+    fehler += pruefe(not zaehler.smb_aufrufe and not zaehler.web_aufrufe,
+                     "kein SMB- und kein Web-Aufruf auf diesem Host")
+    return fehler
+
+
+def test_dns_wird_geprueft():
+    """Ein Host mit offenem Port 53 wird gefragt, und zwar nach seiner Antwort."""
+    fehler = 0
+    zaehler = Zaehler()
+    mit_ersatz(zaehler)
+    zeilen = pruefer.pruefe_host("192.0.2.30", ["53"])
+    fehler += pruefe([a[0] for a in zaehler.dns_aufrufe] == ["192.0.2.30"],
+                     f"53 wird geprueft (war: {zaehler.dns_aufrufe})")
+    fehler += pruefe(any(z["pruefung"] == "dns" and "DNSSEC" in z["text"] for z in zeilen),
+                     "die fehlende DNSSEC-Pruefung landet als Zeile")
+    fehler += pruefe(not zaehler.smb_aufrufe and not zaehler.web_aufrufe,
+                     "kein SMB- und kein Web-Aufruf auf diesem Host")
+
+    zaehler = Zaehler()
+    mit_ersatz(zaehler)
+    ergebnis = pruefer.sammle([{"IPs": "192.0.2.31", "Alive": "1", "Ports": "53"}],
+                              timeout=1)
+    fehler += pruefe(ergebnis["hosts_geprueft"] == 1,
+                     "sammle nimmt einen Host mit nur 53 auf")
+    fehler += pruefe(len(ergebnis["befunde"]) >= 1
+                     and all(b["ip"] == "192.0.2.31" for b in ergebnis["befunde"]),
+                     "und schreibt sie unter der richtigen IP")
+    return fehler
+
+
+def test_nur_wo_der_port_offen_ist():
+    fehler = 0
+    zaehler = Zaehler()
+    mit_ersatz(zaehler)
+    zeilen = pruefer.pruefe_host("192.0.2.10", ["3306", "139"])
+    fehler += pruefe(zeilen == [], "Host ohne SMB/Web/DNS/SSH bekommt keine Pruefung")
+    fehler += pruefe(not zaehler.smb_aufrufe and not zaehler.web_aufrufe,
+                     "kein einziger Netzaufruf auf Verdacht")
+
+    zeilen = pruefer.pruefe_host("192.0.2.10", ["445"])
+    fehler += pruefe([a[1] for a in zaehler.smb_aufrufe] == [445], "445 wird geprueft")
+    fehler += pruefe(len(zeilen) == 1 and zeilen[0]["pruefung"] == "smb",
+                     "und liefert eine SMB-Zeile")
+    return fehler
+
+
+def test_smb_ohne_signierung_ist_hoch():
+    fehler = 0
+    zaehler = Zaehler(smb={"erreichbar": True, "signierung": "keine",
+                           "dialekt": "2.0.2", "security_mode": 0})
+    mit_ersatz(zaehler)
+    zeilen = pruefer.pruefe_host("192.0.2.11", ["445"])
+    fehler += pruefe(zeilen[0]["schwere"] == "hoch",
+                     f"ohne Signierung = hoch (war: {zeilen[0]['schwere']})")
+    fehler += pruefe(zeilen[0]["gemessen"]["dialekt"] == "2.0.2",
+                     "der gemessene Dialekt steht dabei")
+    return fehler
+
+
+def test_web_ohne_beanstandung_ist_trotzdem_eine_zeile():
+    """Ein leerer Lauf darf nicht wie ein guter aussehen: 'ok' wird mitgeschrieben."""
+    fehler = 0
+    zaehler = Zaehler()
+    mit_ersatz(zaehler)
+    zeilen = pruefer.pruefe_host("192.0.2.12", ["80"])
+    fehler += pruefe(len(zeilen) == 1 and zeilen[0]["schwere"] == "ok",
+                     f"eine Zeile mit 'ok' (war: {zeilen})")
+    fehler += pruefe("80" in str([a[1] for a in zaehler.web_aufrufe]), "Port 80 wurde angesehen")
+    return fehler
+
+
+def test_abgelaufenes_zertifikat_wird_gemeldet():
+    fehler = 0
+    zaehler = Zaehler(web={"host": "x", "port": 443, "erreichbar": True,
+                           "tls": {"tage_bis_ablauf": -3, "selbstsigniert": False},
+                           "http": {"status": 200, "titel": "T", "hinweise": []}})
+    mit_ersatz(zaehler)
+    zeilen = pruefer.pruefe_host("192.0.2.13", ["443"])
+    fehler += pruefe(any("abgelaufen" in z["text"] for z in zeilen),
+                     "abgelaufenes Zertifikat steht drin")
+    fehler += pruefe(any(z["schwere"] == "hoch" for z in zeilen), "und ist hoch")
+    return fehler
+
+
+def test_sammle_ueberspringt_tote_hosts():
+    fehler = 0
+    zaehler = Zaehler()
+    mit_ersatz(zaehler)
+    rows = [
+        {"IPs": "192.0.2.20", "Alive": "1", "Ports": "445"},
+        {"IPs": "192.0.2.21", "Alive": "0", "Ports": "445"},
+        {"IPs": "192.0.2.22", "Alive": "1", "Ports": "3306"},
+        {"IPs": "", "Alive": "1", "Ports": "445"},
+    ]
+    ergebnis = pruefer.sammle(rows, timeout=1)
+    fehler += pruefe([a[0] for a in zaehler.smb_aufrufe] == ["192.0.2.20"],
+                     f"nur der lebende Host mit 445 (war: {zaehler.smb_aufrufe})")
+    fehler += pruefe(ergebnis["hosts_geprueft"] == 1, "ein Host gezaehlt")
+    fehler += pruefe(set(ergebnis["zaehlung"]) == {"hoch", "hinweis", "ok"},
+                     "die Zaehlung fuehrt alle drei Stufen")
+    return fehler
+
+
+def test_ablage_ist_atomar_und_altert():
+    fehler = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        pfad = os.path.join(tmp, "pruefer.json")
+        daten = {"stand": "2026-12-05T04:00:00", "hosts_geprueft": 1,
+                 "zaehlung": {"hoch": 0, "hinweis": 1, "ok": 0}, "befunde": []}
+        pruefer.schreiben(daten, pfad)
+        fehler += pruefe(pruefer.lesen(pfad)["hosts_geprueft"] == 1, "Rundlauf liest zurueck")
+        fehler += pruefe(not os.path.exists(pfad + ".neu"), "keine Zwischendatei liegen geblieben")
+        fehler += pruefe(pruefer.lesen(pfad, hoechstens_s=1) is None, "alter Stand wird verworfen")
+        fehler += pruefe(pruefer.lesen(os.path.join(tmp, "gibtsnicht.json")) is None,
+                         "fehlende Datei ist None, keine Ausnahme")
+    return fehler
+
+
+def test_bericht_hat_eine_eigene_sektion():
+    fehler = 0
+    befunde = {"gruppen": [], "zaehlung": {}, "pruefer": {
+        "stand": "2026-12-05T04:00:00",
+        "zaehlung": {"hoch": 1, "hinweis": 0, "ok": 0},
+        "befunde": [{"ip": "192.0.2.30", "ziel": "192.0.2.30:445", "pruefung": "smb",
+                     "schwere": "hoch", "text": "SMB kann keine Signierung."}]}}
+    bericht = report.bericht_bauen(befunde, {"hosts": []})
+    text = report.markdown(bericht)
+    fehler += pruefe("Prüfungen ohne CVE" in text, "eigene Sektion im Bericht")
+    fehler += pruefe("192.0.2.30:445" in text, "Ziel steht drin")
+    fehler += pruefe("1 dringend" in text, "die Zaehlung steht im Kopf der Sektion")
+    return fehler
+
+
+def test_verdrahtung():
+    fehler = 0
+    with open(os.path.join(WURZEL, "orchestrator.py"), encoding="utf-8") as datei:
+        text = datei.read()
+    fehler += pruefe("def maybe_run_pruefer" in text, "der Orchestrator hat einen Pruefer-Takt")
+    fehler += pruefe("self.maybe_run_pruefer(current_data)" in text, "und ruft ihn im Lauf auf")
+    with open(os.path.join(WURZEL, "findings.py"), encoding="utf-8") as datei:
+        fehler += pruefe("pruefer" in datei.read(), "findings kennt den Pruefer-Stand")
+    return fehler
+
+
+def main():
+    print("Prüfer: SMB-Signierung und Web-Oberflächen")
+    fehler = 0
+    for test in (test_nur_wo_der_port_offen_ist, test_smb_ohne_signierung_ist_hoch,
+                 test_web_ohne_beanstandung_ist_trotzdem_eine_zeile,
+                 test_abgelaufenes_zertifikat_wird_gemeldet,
+                 test_sammle_ueberspringt_tote_hosts,
+                 test_ssh_wird_nach_den_algorithmen_gefragt,
+                 test_dns_wird_geprueft,
+                 test_ablage_ist_atomar_und_altert,
+                 test_bericht_hat_eine_eigene_sektion, test_verdrahtung):
+        print(f"\n{test.__name__} - {(test.__doc__ or '').strip()}")
+        fehler += test()
+    print(f"\nBilanz: {'alles gruen' if not fehler else f'{fehler} Fehler'}")
+    return 0 if not fehler else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

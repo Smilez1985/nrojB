@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bjorn Cyberviking - Befunde</title>
+    <link rel="icon" href="web/images/favicon.ico" type="image/x-icon">
+    <link rel="stylesheet" href="web/css/styles.css">
+    <script src="web/scripts/findings.js" defer></script>
+    <style>
+        .befund-wrap { padding: 12px; font-family: monospace; }
+        .befund-kopf { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+        .chip { border: 1px solid #444; border-radius: 4px; padding: 4px 8px; font-size: 12px; }
+        .chip.wichtig { border-color: #8e2f2f; color: #e08a8a; }
+        .befund-host { border: 1px solid #444; border-radius: 4px; margin-bottom: 10px; }
+        .befund-host > .kopf { background: #1d1d1d; padding: 6px 8px; font-weight: bold; }
+        .gruppe { border-top: 1px solid #333; padding: 8px; }
+        .gruppe-titel { font-size: 13px; }
+        .dienst { color: #999; font-size: 12px; }
+        .cve-zeile { margin-top: 5px; font-size: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+        .cve-id { color: #cfcfcf; min-width: 128px; }
+        .note { min-width: 34px; text-align: right; }
+        .stufe { border-radius: 3px; padding: 0 6px; font-size: 11px; }
+        .stufe.bestaetigt { background: #8e2f2f; color: #fff; }
+        .stufe.bedingt { background: #7a5c1e; color: #ffe6a8; }
+        .stufe.ungeprueft { background: #333; color: #bbb; }
+        .grund { color: #9a9a9a; }
+        .handlung { margin-top: 6px; font-size: 12px; color: #7bd389; }
+        .handlung.leer { color: #777; }
+        .leer { color: #777; font-size: 12px; padding: 8px; }
+        .pruef-zeile { border: 1px solid #333; border-radius: 4px; padding: 6px 8px;
+                       margin-bottom: 6px; font-size: 12px; display: flex;
+                       gap: 8px; flex-wrap: wrap; align-items: baseline; }
+        .pruef-zeile .ziel { min-width: 150px; color: #cfcfcf; }
+        .pruef-zeile .pruef-art { color: #888; min-width: 40px; }
+        .pruef-zeile .pruef-text { color: #aaa; flex: 1; }
+        .schwere { border-radius: 3px; padding: 0 6px; font-size: 11px; }
+        .schwere.hoch { background: #8e2f2f; color: #fff; }
+        .schwere.hinweis { background: #7a5c1e; color: #ffe6a8; }
+        .schwere.ok { background: #23402c; color: #8ee0a3; }
+    </style>
+</head>
+<body>
+    <div class="toolbar" id="mainToolbar">
+        <button type="button" onclick="window.location.href='/index.html'" title="Playground">
+            <img src="/web/images/console_icon.png" alt="Bjorn" style="height: 50px;">
+        </button>
+        <button type="button" onclick="window.location.href='/config.html'" title="Config">
+            <img src="/web/images/config_icon.png" alt="Icon_config" style="height: 50px;">
+        </button>
+        <button type="button" onclick="window.location.href='/network.html'" title="Network">
+            <img src="/web/images/network_icon.png" alt="Icon_network" style="height: 50px;">
+        </button>
+        <button type="button" onclick="window.location.href='/netkb.html'" title="NetKB">
+            <img src="/web/images/netkb_icon.png" alt="Icon_netkb" style="height: 50px;">
+        </button>
+        <button type="button" onclick="window.location.href='/history.html'" title="Verlauf">
+            <img src="/web/images/history_icon.png" alt="Icon_history" style="height: 50px;">
+        </button>
+        <button type="button" onclick="window.location.href='/credentials.html'" title="Credentials">
+            <img src="/web/images/cred_icon.png" alt="Icon_cred" style="height: 50px;">
+        </button>
+        <button type="button" onclick="window.location.href='/reaktion.html'" title="Vorschläge"
+                style="background:#222;color:#9be0ae;border:1px solid #3c6b4a;font-family:monospace;padding:6px 10px;cursor:pointer;">
+            Vorschläge
+        </button>
+        <button type="button" onclick="window.location.href='/loot.html'" title="Loot">
+            <img src="/web/images/loot_icon.png" alt="Icon_loot" style="height: 50px;">
+        </button>
+    </div>
+
+    <div class="befund-wrap">
+        <div class="befund-kopf" id="befund-kopf"></div>
+        <div style="margin-bottom:10px;">
+            <button type="button" id="abgleich" onclick="abgleichen()"
+                    style="background:#222; color:#ddd; border:1px solid #555; padding:6px 10px; font-family:monospace; cursor:pointer;">
+                Versionsbereiche abgleichen (NVD)
+            </button>
+            <span id="abgleich-status" class="leer"></span>
+        </div>
+        <input type="text" id="filter" placeholder="Filtern (IP, Produkt, CVE)…"
+               style="width:100%; padding:6px; margin-bottom:10px; background:#111; color:#ddd; border:1px solid #444;">
+        <div id="befund-liste"></div>
+        <h3 style="margin:18px 0 8px; font-size:14px; color:#ddd;">Prüfungen ohne CVE</h3>
+        <div id="pruefer-liste"></div>
+    </div>
+</body>
+</html>

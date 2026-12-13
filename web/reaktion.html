@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bjorn - Vorschläge</title>
+    <link rel="icon" href="web/images/favicon.ico" type="image/x-icon">
+    <link rel="stylesheet" href="web/css/styles.css">
+    <script src="web/scripts/reaktion.js" defer></script>
+    <style>
+        .wrap { padding: 12px; font-family: monospace; }
+        .kopf { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .chip { border: 1px solid #444; border-radius: 4px; padding: 4px 8px; font-size: 12px; }
+        .chip.wichtig { border-color: #8e2f2f; color: #e08a8a; }
+        .vorschlag { border: 1px solid #444; border-radius: 4px; margin-bottom: 12px; }
+        .vorschlag > .titel { background: #1d1d1d; padding: 8px; font-weight: bold; font-size: 13px; }
+        .feld { display: flex; gap: 8px; padding: 4px 8px; font-size: 12px; border-top: 1px solid #2a2a2a; }
+        .feld .name { color: #888; min-width: 78px; }
+        .feld .wert { flex: 1; color: #ddd; }
+        .feld.was .wert { color: #fff; }
+        .aktionen { padding: 8px; border-top: 1px solid #2a2a2a; display: flex; flex-wrap: wrap; gap: 6px; }
+        .aktionen button { background: #222; color: #ddd; border: 1px solid #555; padding: 6px 10px;
+                           font-family: monospace; cursor: pointer; }
+        .aktionen button.frei { border-color: #3c6b4a; color: #9be0ae; }
+        .aktionen button.ab { border-color: #6b3c3c; color: #e0a0a0; }
+        .aktionen input { flex: 1; min-width: 140px; background: #111; color: #ddd;
+                          border: 1px solid #444; padding: 6px; font-family: monospace; }
+        .leer { color: #777; font-size: 12px; padding: 8px; }
+        .zustand { font-size: 11px; padding: 0 6px; border-radius: 3px; background: #333; color: #bbb; }
+        .zustand.freigegeben { background: #23402c; color: #8ee0a3; }
+        .zustand.abgelehnt { background: #40232a; color: #e0a0a0; }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <button type="button" onclick="window.location.href='/index.html'" title="Playground">
+            <img src="/web/images/console_icon.png" alt="Bjorn" style="height: 50px;">
+        </button>
+        <button type="button" onclick="window.location.href='/findings.html'" title="Befunde">
+            <img src="/web/images/netkb_icon.png" alt="Befunde" style="height: 50px;">
+        </button>
+        <button type="button" onclick="window.location.href='/history.html'" title="Verlauf">
+            <img src="/web/images/history_icon.png" alt="Verlauf" style="height: 50px;">
+        </button>
+    </div>
+
+    <div class="wrap">
+        <div class="kopf" id="kopf"></div>
+        <div class="leer">
+            Ein Vorschlag nennt Ziel, Handlung, Beleg, Wirkung, Rückweg und Risiko.
+            Freigeben heißt <b>nicht</b> ausführen: es wird nur die Entscheidung festgehalten.
+        </div>
+        <div id="liste"></div>
+    </div>
+</body>
+</html>

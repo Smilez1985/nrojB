@@ -1,0 +1,119 @@
+{
+  "_comment": "Regeln für Befunde. Deterministisch: Produkt -> Handlung, CVE -> Vorbedingung. Kein Modell, keine Vermutung.",
+  "_schema": {
+    "products": "Schlüssel = Produktkennung; match = Zeichenketten im nmap-Dienstnamen (klein geschrieben); action = die Handlung; source = woher die Aussage stammt",
+    "gates": "CVE -> Vorbedingung. Erfüllt das Gerät sie nicht, ist der Befund 'bedingt', nicht 'bestätigt'."
+  },
+  "products": {
+    "samba": {
+      "match": [
+        "samba",
+        "smbd",
+        "netbios-ssn"
+      ],
+      "action": "SMBv1 abschalten (min protocol = SMB2), smbd auf mindestens 4.6.12 heben",
+      "source": "SambaCry (CVE-2017-7494) betrifft < 4.6.12",
+      "cpe": "cpe:2.3:a:samba:samba",
+      "short": "SMBv1 aus, smbd 4.6.12+"
+    },
+    "openssh": {
+      "match": [
+        "openssh"
+      ],
+      "action": "OpenSSH auf die aktuelle Fassung der Distribution heben; Passwort-Anmeldung prüfen",
+      "source": "jede Distributionsfassung nennt ihre Fixstände in den Sicherheitshinweisen",
+      "cpe": "cpe:2.3:a:openbsd:openssh",
+      "short": "OpenSSH aktualisieren"
+    },
+    "dropbear": {
+      "match": [
+        "dropbear"
+      ],
+      "action": "Dropbear aktualisieren oder auf OpenSSH umstellen",
+      "source": "Dropbear meldet seine Fassung im Banner, ein Vergleich ist damit möglich",
+      "cpe": "cpe:2.3:a:dropbear_ssh_project:dropbear_ssh",
+      "short": "Dropbear aktualisieren"
+    },
+    "dnsmasq_pihole": {
+      "match": [
+        "dnsmasq",
+        "pi-hole"
+      ],
+      "action": "Pi-hole FTL auf den aktuellen Stand heben (enthält das eingebettete dnsmasq)",
+      "source": "FTL 6.9 hebt dnsmasq von 2.93+30 auf 2.93+42",
+      "cpe": "cpe:2.3:a:thekelleys:dnsmasq",
+      "short": "Pi-hole FTL aktualisieren"
+    },
+    "apache": {
+      "match": [
+        "apache httpd"
+      ],
+      "action": "Apache auf den Distributionsstand heben; unnötige Module abschalten",
+      "source": "",
+      "cpe": "cpe:2.3:a:apache:http_server",
+      "short": "Apache aktualisieren"
+    },
+    "fritzbox": {
+      "match": [
+        "fritz!box"
+      ],
+      "action": "FRITZ!Box-Firmware aktualisieren; Fernwartung und UPnP prüfen",
+      "source": "AVM veröffentlicht Fixstände je Firmware-Zweig",
+      "short": "FRITZ!OS aktualisieren"
+    },
+    "printer_embedded": {
+      "match": [
+        "debut embedded",
+        "brother",
+        "hp printer"
+      ],
+      "action": "Drucker-Firmware aktualisieren; Web-Administration nur im LAN, Standardpasswort ändern",
+      "source": "eingebettete Drucker-Webserver sind selten aktualisierbar - Netzsegmentierung ist die wirksamere Maßnahme",
+      "short": "Drucker-FW, nur LAN"
+    },
+    "caddy": {
+      "match": [
+        "caddy"
+      ],
+      "action": "Caddy auf die aktuelle Fassung heben",
+      "source": "",
+      "cpe": "cpe:2.3:a:caddyserver:caddy",
+      "short": "Caddy aktualisieren"
+    },
+    "python": {
+      "cpe": "cpe:2.3:a:python:python",
+      "match": [
+        "python \\d",
+        "werkzeug.*\\(python"
+      ],
+      "action": "CPython auf die aktuelle 3.13.x-Fassung heben (App-Server neu starten)",
+      "short": "CPython aktualisieren",
+      "source": "https://www.python.org/downloads/"
+    }
+  },
+  "gates": {
+    "CVE-2026-6507": {
+      "needs": "die Option --dhcp-split-relay",
+      "note": "ein DHCP-Split-Relay ist auf einem DNS-Server ungewöhnlich"
+    },
+    "CVE-2026-12725": {
+      "needs": "DNSSEC-Validierung UND DNS-Abfrageprotokoll gleichzeitig",
+      "note": "beides ist bei Pi-hole abschaltbar; ist eines aus, greift die Lücke nicht"
+    },
+    "CVE-2020-1472": {
+      "needs": "einen Windows-Domänencontroller mit Netlogon",
+      "note": "auf einem Linux-/Samba-Dienst kann sie nicht auftreten - ein Treffer hier ist ein Fehlalarm des Abgleichs"
+    },
+    "CVE-2017-7494": {
+      "needs": "Samba < 4.6.12 und ein beschreibbarer Share",
+      "note": "ohne Minor-Version im Fingerabdruck nicht entscheidbar"
+    }
+  },
+  "fremdprodukt": {
+    "_comment": "CVEs, die auf dem erkannten Produkt grundsätzlich nicht auftreten können. Wer hier steht, wird verworfen, nicht eingeordnet.",
+    "windows_only": [
+      "CVE-2020-1472"
+    ],
+    "linux_only": []
+  }
+}

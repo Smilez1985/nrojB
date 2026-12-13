@@ -1,0 +1,75 @@
+{
+  "version": 0,
+  "files": {
+    "Bjorn.py": [
+      {
+        "rule": "missing-argument",
+        "startColumn": 8,
+        "endColumn": 48,
+        "lineCount": 1
+      }
+    ],
+    "actions/scanning.py": [
+      {
+        "rule": "not-iterable",
+        "startColumn": 72,
+        "endColumn": 88,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 24,
+        "endColumn": 53,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 24,
+        "endColumn": 59,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 24,
+        "endColumn": 58,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 36,
+        "endColumn": 52,
+        "lineCount": 1
+      }
+    ],
+    "orchestrator.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 8,
+        "endColumn": 33,
+        "lineCount": 1
+      }
+    ],
+    "utils.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 16,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 16,
+        "endColumn": 35,
+        "lineCount": 1
+      }
+    ],
+    "webapp.py": [
+      {
+        "rule": "redundant-condition",
+        "startColumn": 94,
+        "endColumn": 96,
+        "lineCount": 1
+      }
+    ]
+  }
+}

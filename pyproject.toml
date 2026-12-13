@@ -1,0 +1,23 @@
+[tool.ty]
+# Fremdcode: Waveshare-Treiber weisen ihre Methoden per setattr zu (epdconfig.py,
+# letzte Zeilen) - ty kann das nicht sehen.
+src = { exclude = ["resources/waveshare_epd"] }
+
+[tool.ty.rules]
+# shared.py setzt Konfigurationswerte per setattr auf sich selbst.
+missing-attribute = "ignore"
+# Die Abhängigkeiten liegen im venv auf dem Gerät, nicht im CI. Geprüft wird,
+# was unsere Logik tut, nicht ob pandas installiert ist. Eine falsch getippte
+# eigene Importzeile fällt damit allerdings nicht auf - bewusst in Kauf genommen.
+import-not-found = "ignore"
+
+[tool.ruff]
+# Fremdcode nicht prüfen, gleiche Grenze wie bei ty.
+exclude = ["resources/waveshare_epd", ".git"]
+
+[tool.ruff.lint]
+# Bewusst schmal: das ist die Menge, die zur Laufzeit bricht (Syntax, undefined
+# names, unbenutzte Importe). Erweitern ist eine Entscheidung, kein Zufall -
+# ruff hat ohne Festlegung weit über 300 Regeln aktiv und findet dann 378 Stellen
+# in übernommenem Code.
+select = ["E4", "E7", "E9", "F"]

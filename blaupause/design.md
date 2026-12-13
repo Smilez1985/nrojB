@@ -1,0 +1,655 @@
+# Design — Bjorn on the Pi Zero 2 W
+
+What this project is, why it is built this way and where its limits are.
+Evidence and measurements belong in commit messages, not here.
+
+## 0. What this fork is - and what it is not
+
+Upstream Bjorn is an **offensive** security tool. This fork is the administrative
+counterpart: a vulnerability and secops scanner for **the network of its owner**.
+
+**Decision (04.12.2026):** the two cannot be mixed in one default. A tool that
+guesses passwords while calling itself a scanner is an attack tool with a friendly
+README. So the inherited attack actions are switched off by default:
+
+- `attack_actions_enabled: false` drops thirteen of eighteen actions before they are
+  loaded: the six brute forces (SMB, FTP, Telnet, SQL, SSH, RDP), the five steal
+  actions and `ZombifySSH`.
+- The attack code **stays in the tree** (decision 04.12.2026): deleting it would
+  throw away working machinery and the way back. It is gated at load time instead —
+  whoever wants it sets one switch, and the log names what was skipped and why.
+- Turning it on is announced: a warning at start lists the thirteen actions and
+  says that the device is no longer a pure scanner.
+- The switch reads `false`, `"false"`, `"nein"` and `0` as off; only `true`, `"ja"`,
+  `"on"` and `1` count as on. A hand-written config should not be able to arm the
+  tool by accident.
+- What runs: inventory, service and version detection, vulnerability scan,
+  classification of findings, recommendation per product.
+
+Everything else in this document is written from that stance. If a future change
+would make the default again "attack first, report second", it contradicts this
+section, and the section wins.
+
+## 1. Relationship to upstream
+A fork of [infinition/Bjorn](https://github.com/infinition/Bjorn), base
+`42f1dc3`, version 1.0.0 alpha 2. Deliberately thin.
+
+**Purpose:** run Bjorn on a Pi Zero 2 W with a three-colour panel and close the
+remote-access holes, without losing the connection to upstream.
+
+**Not the goal:** rewriting Bjorn. What upstream solves stays upstream.
+
+The **installer** (`install/install-bjorn.sh`) belongs here: it sets Bjorn up
+and is useless without Bjorn. What does not set Bjorn up — update check,
+Tailscale, operational monitoring — lives in a separate operations repository.
+
+### Branch model
+
+| Branch | Role |
+|---|---|
+| `main` | mirror of `upstream/main`, fast-forward only, never edited |
+| `zero2w-hw` | the upstreamable patch series: few, separate, individually justified commits |
+| `entwicklung` | our development line; carries `zero2w-hw` plus the blueprint and everything not (yet) upstreamable |
+
+Keeping up with upstream:
+
+```sh
+git fetch upstream
+git rebase upstream/main zero2w-hw
+```
+
+If a patch no longer applies because upstream solved it, drop the patch rather
+than resolving it — that is the point of keeping them separate.
+
+Rule: a patch that could go upstream is built in `zero2w-hw` first and merged
+into `entwicklung` afterwards — never the other way round. A rebase onto
+`upstream/main` has to run without manual work; if it does not, the patch was
+too large.
+
+## 2. Hardware
+The Pi Zero 2 W needs **no** change: same armhf userland, same GPIO header,
+same 512 MB as the Zero W. Anyone looking for a difference here is looking in
+the wrong place.
+
+The **panel** needed the change: the three-colour version of the 2.13 inch
+display (`epd2in13b_V4`) is missing upstream, and its driver expects two
+buffers.
+
+### Display: capability instead of name
+
+The driver announces its type through a module constant:
+
+```python
+DUAL_PLANE = True
+```
+
+`epd_helper` reads that constant and, when present, passes a second plane to
+`display(black, red)`. Drivers without the flag keep the existing single-plane
+path unchanged. Behaviour therefore hangs on a property of the driver, not on a
+list of file names that somebody has to maintain.
+
+The second plane is used for three values only (vulnerabilities, credentials,
+zombies) and only when they are not `0`. Everything else stays black — red
+areas on e-ink cost contrast elsewhere.
+
+**A three-colour panel has no partial update.** Its `init` selects a fast
+waveform that only partly drives out the previous image, so without `Clear()`
+the new frame is drawn on top of the old one — text over text, unreadable.
+Measured 05.12.2026: "IDLE" and "NetworkScanner" on the same line, message lines
+doubled. `display_full()` therefore does `init` → `Clear` → `display`, and the
+first frame after a restart clears too (the last frame stays on the glass across
+a power cycle). The price is seconds of flicker per refresh; frames are rare,
+so it is paid without argument.
+
+
+### The panel is measured, not read from the config
+
+`epd_type` in the configuration is a **hint, never the truth**. On 05.12.2026 it
+said `epd2in13_V4` while the fitted panel was the three-colour variant: the wrong
+driver loaded, the red plane was never written, and each frame was drawn over
+the previous one.
+
+Why not simply read the panel's ID: it cannot. Measured on the device, every read
+command (`0x2F`, `0x2E`, `0x2D`, `0x27`, `0x20`, `0x2B`) returns `00 00 00 00`,
+and so does clocking bytes with no command at all — MISO is not connected. A
+panel that cannot introduce itself must not be "identified" by a guess.
+
+What is measurable: **how long a refresh takes**. `Clear()` on the three-colour
+2.13" panel took 18.03 s, `display()` 18.04 s; a single-plane panel takes about
+2 s. The duration belongs to the glass, not the driver, so it also measures the
+panel when the wrong driver is loaded.
+
+The rule that follows: measure the colour class, then load only a driver that
+matches it — and if more than one candidate matches (V2/V3/V4 are all 122x250
+single-plane), the configuration may only *confirm* one of them. If nothing is
+unambiguous, **no driver is loaded** and the reason is logged; `OhnePanel` then
+swallows the frames. No picture beats a wrong one.
+
+A HAT ID EEPROM, where present, outranks everything else — it is the only source
+the panel itself provides. The result is kept in `data/state/panel.json` and
+re-measured when the driver file changes or after 30 days.
+
+## 3. Scanning
+The scanner finds hosts and ports. Everything else hangs off that: brute force
+per service, theft after a successful login, the zombie record afterwards.
+
+**The vulnerability pass runs by default.** It was off (`scan_vuln_running:
+false`), so the counter on the display could only ever show zero while the
+capability was there - measured against this box's own SSH, `vulners.nse`
+returns CVEs without an API key.
+
+**The vulnerability pass has its own schedule.** It used to sit in the branch
+that only runs when a cycle finds nothing to do. With real wordlists there is
+always something to do: measured on 01.12.2026 the orchestrator spent over an
+hour in an SMB brute force against a single host and the pass never began. It is
+now a method with its own interval, called at the top of every cycle.
+
+**Ports are re-read immediately before the check.** The scanner reports what was
+open when the host was last seen; a service that opened in between would be
+invisible to the check. So the vulnerability pass does a short port scan itself
+and works from that result.
+
+**Every action names the program it needs.** `smbclient` for SMB, `xfreerdp` for
+RDP, `paramiko` for SSH, `ftplib` for FTP, `pymysql` for SQL, the bundled client
+for Telnet. A missing program is reported as *unavailable*, not as *failed*: an
+attempt that did not work and a capability that does not exist are two different
+statements, and the display must not blur them.
+
+## 4. Security concept
+Bjorn is an offensive tool with a web server. Both together mean: whoever
+reaches the server can drive the device (`/reboot`, `/shutdown`,
+`/clear_files`, `/restore`, `/execute_manual_attack`).
+
+1. **Access only with a login.** HTTP Basic auth on every GET and POST,
+   compared with `hmac.compare_digest` so response timing does not leak the
+   password.
+2. **When in doubt, deny.** With authentication enabled and no password set,
+   every request is refused and the reason logged. An unconfigured device is
+   unusable over the network, not open.
+3. **Static files from `web/` only.** Everything else in the working directory
+   (`data/` with loot and credentials, `config/`, `backup/`, `.git`, the Python
+   sources) is unreachable over HTTP.
+4. **Remote access comes after authentication.** A Tailscale connection to an
+   unprotected interface attaches the device to a whole network, not to one
+   machine. The order is part of the concept, not a preference.
+5. **No secrets in the repository.** Passwords, keys and home-network addresses
+   belong to the install on the device, not to a file that gets pushed.
+
+## 5. Self-protection
+A device scanning the network it sits in has to exclude itself. Two locks
+apply: the MAC blacklist (existing, own wireless address) and the IP blacklist
+(new, all own IPv4 addresses, resolved at startup).
+
+The second one is necessary because a host scanned before the device had an
+ARP entry for itself ends up in the NetKB **without a MAC** — the MAC lock
+cannot catch it. That is exactly how the device brute-forced its own SSH and
+copied its own loot.
+
+**Loot recursion:** when searching for files, paths already inside a loot
+folder are skipped. Without that, every scan copies the previous scan's loot
+and the folders get deeper on every run.
+
+## 6. Logging
+Bjorn writes its module logs to **`data/logs/`**, inside the project's data
+directory, not to `/var/log`. That stays, deliberately: on systems with a
+volatile system log (DietPi's `ramlog` puts all of `/var/log` into RAM) the
+evidence is gone after the next reboot. The logs this project's findings came
+from live exactly there.
+
+The **service output** follows the same rule: the systemd unit writes with
+`StandardOutput=append:…/data/logs/service.log` instead of only to the journal.
+Traceability then hangs on our unit, not on the host's log policy;
+`journalctl -u bjorn` stays available on top.
+
+**Cap:** `logrotate` 5 MB × 2 for `service.log`, the same bound as the module
+logs (`RotatingFileHandler`, 5 MB × 2). Without a cap the file grows without
+limit on a card that is supposed to last years.
+
+**Rule:** whoever looks for logs looks in `data/logs/`. Whoever wants them
+elsewhere changes the unit — not the operating system. An adaptation that
+rebuilds the host's `/var/log` is not a Bjorn adaptation.
+
+## 7. Zombies
+A zombie is a host whose SSH credentials work. `actions/zombify_ssh.py` records
+it: it appends one timestamped line to `~/.bjorn_zombie` on the host and writes
+`data/output/zombies/<ip>.json` locally, one file per host. The counter on the
+display counts those files, so it reports something true now.
+
+**Deliberately not a backdoor:** no persistence, no tunnel, no remote control.
+The marker proves the access still works and disappears with the user's home
+directory. Recording is idempotent — an existing record is left alone, so a host
+does not inflate the counter on every run.
+
+## 8. History and memory
+Bjorn knows only the present. Everything it learns lands in `netkb.csv`, which
+is overwritten by the next scan: no first sighting, no last sighting, no
+comparison. "New" means "not yet in the CSV", not "changed".
+
+That is the largest blind spot of the tool, larger than any missing action.
+
+### Storage: SQLite, with a Markdown export
+
+`data/state/bjorn.db`, one file, written after every run.
+
+SQLite rather than Markdown because the requirements are queries, not prose:
+per host the last state, the diff to the previous run, the history of one port,
+the credentials that appeared when. Text files would mean parsing on every page
+load and hand-rolled locking; SQLite gives transactions, indexes and a query
+language with the standard library.
+
+Power loss is the real risk on a Pi without a UPS, so the database runs in WAL
+mode and every write is one short transaction.
+
+A Markdown snapshot is generated next to it (`data/state/history.md`) after each
+run. It is not the source of truth - it is what a human reads when the database
+is gone or the tool will not start, and what ends up in a backup.
+
+**Not** in `/var/log`: DietPi puts that directory in RAM, and a memory that
+forgets on reboot is not a memory.
+
+### What is recorded
+
+| Table | Content |
+|---|---|
+| `runs` | start, end, number of hosts and ports |
+| `hosts` | MAC, IP, hostname, first seen, last seen |
+| `host_ports` | per run: which ports were open on which host |
+| `vulns` | CVE, score, port, first seen |
+| `creds` | host, service, user, password, found at |
+| `zombies` | host, user, marker, recorded at |
+
+### What counts as a change
+
+A run is only written when something moved. "Moved" means both directions:
+a host that appears, a port that opens, a CVE or credential that is new - and a
+host that stops answering or a port that closes. A counter that only counts
+additions reads as "quiet" when something disappeared, which is the more
+interesting half.
+
+A host that was not seen in a run gets `alive = 0` and keeps its `last_seen`;
+it is not deleted. Deleting it would erase the history of that host, and the
+question "when did it vanish" is exactly what the store exists for.
+
+### What the web interface shows
+
+A "history" page: for every host first/last sighting, open ports now against the
+previous run (new, gone), CVEs new and open, credentials found. Plus the diff of
+the last two runs as a summary line per host.
+
+The point is not the archive. The point is that "new" becomes a statement about
+change instead of a statement about the file.
+
+### Keeping it small
+
+The database grows by one row set per run. Runs older than the last N (default
+500) are pruned, and the Markdown snapshot is rewritten, never appended.
+
+## 9. Findings and recommendations
+### The port list is a state, not a collection
+
+`Ports` in `netkb.csv` is what the **last scan** found open — not everything
+that was ever open. A port that was open and is now missing moves to
+`Ports_weg` together with the date of the first scan that missed it
+(`445@2026-12-03`), and is forgotten after `port_gedaechtnis_tage`
+(default 14).
+
+Both halves are the point. Without the removal, a second scan cannot contradict
+the first: the file could only grow, a closed port stayed "open" forever, and
+"did closing SMB on the box change anything?" had no answer. Without the
+memory, the answer would vanish with it — you would see that something is gone,
+not since when.
+
+Two rules keep the state honest:
+
+- **Only an answer may count as closed.** Three outcomes, not two: open, closed
+  (the peer answers with RST) and **no answer** (timeout, unreachable). Silence
+  about port 3306 means "not asked", not "not there". A service that is slow to
+  answer is open, not closed — measured on 05.12.2026: the NAS at .86 had 445
+  open while the 2 s connect timed out. Ports outside the scanned range keep
+  their entry.
+- **A port that comes back leaves the memory.** That corrects a scan that ran
+  into a closed shell, without a human clearing the file by hand.
+
+The date in the report comes from the history store, not from `netkb.csv`: it
+knows which run last saw that port open. The two stores must not tell different
+stories — the history is the audit trail, the CSV is the present.
+
+
+The number on the display is not a threat indicator. It counts rows that a
+vulnerability database matched against a version fingerprint. On this device
+that produced "Zerologon" (a Windows Netlogon flaw) on a Linux Samba server,
+because the fingerprint only said `Samba smbd 4`.
+
+### Three tiers, and only the last one is red
+
+| Tier | When | Meaning |
+|---|---|---|
+| **unverified** | the fingerprint carries no exact version (`Samba smbd 4`) | a family match, not a finding |
+| **conditional** | the CVE needs a known option (DNSSEC, DHCP split relay, SMBv1) and we know the setting | only reachable if that option is on |
+| **confirmed** | exact version, inside the affected range | worth acting on |
+
+The tool must say which tier it is talking about. A red number that mixes all
+three teaches the user to ignore red.
+
+### Recommendations come from a table, not from a model
+
+`advice.json` maps product and, where needed, CVE to a concrete action:
+"Samba: switch SMBv1 off, update smbd", "Pi-hole FTL ≥ 6.9", "Dropbear ≥ 2025.89".
+Deterministic, offline, reviewable in a diff, and it cannot invent a step that
+does not exist. A language model that hallucinates a remediation is worse than
+no advice at all.
+
+### Where it shows up
+
+- **Web interface:** per host the finding with its tier and the action.
+- **Display:** when there are open findings, the speech bubble shows the top
+  recommendation instead of a film quote - one line, wrapped, one per frame.
+
+### Why there is no local AI
+
+Measured on the device: 462 MB RAM, 65 MB free, four cores. A 0.5B model at
+4-bit needs more than the free memory and would answer at single-digit tokens
+per second. A model does not belong on the device.
+
+Via API it is conceivable as an *explanation* layer - turning a finding into a
+sentence a non-technical user understands - never as the authority on severity
+or on the fix. That stays with the table and the version comparison.
+
+### Optional: a model as a second voice, never as the judge
+
+The rule table decides. A model may add a sentence a non-technical user
+understands - nothing else. Text from a model is marked as such in the
+interface, because it cannot be verified.
+
+**Two ways to talk, plus one that rides along:**
+
+| Style | Endpoint | Covers |
+|---|---|---|
+| `openai` | `POST {base}/chat/completions` | OpenAI, DeepSeek, OpenRouter, Groq, LM Studio and any Ollama in the network (`/v1`) |
+| `anthropic` | `POST {base}/v1/messages` | Anthropic and compatible gateways |
+
+Ollama needs no third path: it speaks the OpenAI schema at `/v1`. That is the
+same choice the Chimera project made, and it keeps one code path fewer.
+
+**Guard rails, not preferences:**
+
+- Off by default. Enabled per device, with a model name and a key the user
+  supplies.
+- The key comes from an environment variable; it is never written into the
+  config that the web interface serves, never logged, never stored in the
+  history database.
+- Only called when there are findings, at most once per host and run.
+- A failure (timeout, 401, quota) is silent: the tip falls back to the rule
+  table. The scan never waits for a model.
+- The model may not change the tier or the action. It may not invent steps.
+  Its output is labelled "Erklärung (KI)" wherever it appears.
+
+## 9a. The report
+
+The device measures; the report is what leaves the device. It exists for one
+reader who is in a hurry: whoever has to close the holes, human or agent.
+
+### Two sources, and they say different things
+
+| Source | Answers | Does not answer |
+|---|---|---|
+| `history.report()` | what exists in the network, which ports are open, what appeared or disappeared since the last run | whether anything is *dangerous* |
+| `findings.hole()` | which product at which version sits in which published range, with tier and action | which port it sits on (until it carries one) |
+
+The report joins them per host. Neither source alone is a report: a port list
+without classification is noise, a CVE list without a host is unactionable.
+
+### What the report must not claim
+
+- **An exploit was run.** Nothing was executed. "Would work" means: the detected
+  version lies inside the published range. The tier says how sure that is.
+- **There are no weak passwords.** Brute force is off by default, so an empty
+  credential list means *not tested*, not *none exist*. The report states which
+  attack actions were disabled at the time of measurement.
+- **The network is clean.** Only ports that answered were examined, at one point
+  in time.
+
+### Shape
+
+A directory, packed as `tar.gz` into `data/output/reports/`:
+
+```
+bericht.md     the report for a human, readable top to bottom
+befunde.json   the same, machine-readable, format number in the file
+gegenpole.md   per attack capability the defensive counterpart that was measured
+LIESMICH.md    what is in the package and how to read the JSON
+```
+
+`befunde.json` is the contract with an agent: format number, timestamp, counts,
+one entry per finding (`host`, `port`, `produkt`, `dienst`, `version`, `cve`,
+`note`, `stufe`, `grund`, `handlung`, `quelle`), and the counter-poles.
+
+### Counter-poles
+
+To every capability of the upstream attack tool belongs a question this device
+answers *without* performing the attack: password login enabled and reachable
+(instead of guessing passwords), open shares (instead of copying files),
+existing zombie markers (instead of planting them), version inside a published
+range (instead of firing an exploit). The list lives in `report.py` and is
+printed in the report, so the difference is visible to whoever reads it.
+
+## 9b. Checks that look without touching
+
+The scanner never logs in, never fires an exploit, never writes. Every check is a
+handshake, a header or a negotiation - things a browser does on every visit.
+
+| Check | Measures | Does not conclude |
+|---|---|---|
+| TLS | negotiated version and cipher, certificate expiry, self-signed, SAN | that the service is safe because it speaks TLS 1.3 |
+| HTTP | status, `Server`, security headers, whether a password field is served | that a login page is *weak* - only that one exists |
+| SMB | signing required, SMB1 accepted, guest login allowed | that shares hold secrets |
+| DNS | recursion from a stranger, DNSSEC validation | that a resolver is trustworthy |
+
+Rules that follow from this:
+- A missing header is a finding, not a vulnerability: it is written as *advice*,
+  with a lower weight than a confirmed CVE.
+- A check that needs credentials belongs in the attack tool, and that is off.
+- Every check names what it did **not** examine, so an empty result cannot be read
+  as "clean".
+
+
+### Who calls the checks
+
+A check that nobody runs is a comment. `smbcheck` and `webcheck` existed since
+04.12.2026, returned JSON to the console, and appeared nowhere else — no run
+across the network, no line in the findings page, none in the report.
+
+`pruefer.py` is that run: it takes the hosts from the knowledge base and checks
+only where the scan has seen the port open. Its result lands in
+`data/state/pruefer.json`, and both the findings page and the report read it
+from there. The interval is its own (`pruefer_intervall_minuten`, default 30)
+and not tied to idle time - long brute-force runs would starve it, the same
+mistake the vulnerability pass already made once.
+
+These results are **not** CVE findings and must not be mixed into them. A
+missing security header is a property of the service, not an entry in a
+database with a score and a version range. So they get their own section, with
+three levels of their own: `hoch` (dringend), `hinweis`, `ok`.
+
+`ok` is written down on purpose. A run that lists only problems looks like a
+quiet network even when nothing was checked.
+
+### DNS: two questions, and what they do not say
+
+`dnscheck.py` sends two ordinary queries to a resolver the scan has seen on
+port 53 — nothing else, no zone transfer, no logins:
+
+- `example.com A`. If an address comes back, the resolver looked it up for us.
+  That is its job in a home network. Whether it does the same for the internet
+  is **not** measured: from here we are one client, not the world. The finding
+  therefore says what the router has to do (block 53 towards the WAN), not that
+  the resolver is open to everyone.
+- `dnssec-failed.org A` and `sigfail.verteiltesysteme.net A`. Two deliberately
+  broken signatures. A resolver that validates answers SERVFAIL on both; one
+  that hands out the addresses validates nothing — and then every answer in the
+  network can be forged without intercepting a single packet. **One probe is not
+  a verdict:** the FRITZ!Box answered one of them with SERVFAIL and the other
+  with an address, minutes apart. Only matching results are written down;
+  a contradiction is reported as a contradiction.
+- `version.bind` (class CHAOS, TXT) — only if the service volunteers it.
+- `10.0.0.1.sslip.io`, `127.0.0.1.nip.io` and `169.254.1.1.nip.io`. Public names
+  that point into three private ranges — the zones simply translate the address
+  in the name, so no one else's infrastructure is touched. A resolver that hands
+  these out has no rebinding protection; one that answers empty has.
+
+  **Three probes, because resolvers filter by range, not by "private".** Measured
+  on 13.12.2026: the FRITZ!Box blocks its own subnet plus `127.0.0.1` and hands
+  out `10/8` and `172.16/12`; the Pi-hole blocks every RFC 1918 net but lets
+  `127.0.0.1` through (`rebind-localhost-ok`). A verdict about "rebinding
+  protection" without the ranges would be a guess.
+
+A name of our own would be the nicer probe and is the wrong one: a name that
+points at a *public* address proves nothing about a resolver's filtering. The
+probe only counts if it resolves to a private address.
+
+Two rules, the same as everywhere else here:
+
+- **No answer is no statement.** A `NOERROR` without data (blocklist, filter)
+  is not recursion, and silence is not `ok`. Where nothing could be measured the
+  field stays `unbekannt` and the finding says so in plain words.
+- **Not examined:** reachability from outside, and whether the resolver
+  forwards or resolves itself. The rebinding probes also depend on `sslip.io`
+  and `nip.io` being resolvable — where a blocklist eats them, the field says
+  `unbekannt` rather than `ok`.
+
+### Tools we use — and the ones we refuse
+
+Writing every protocol ourselves was right for SMB: a negotiate is 40 bytes,
+and the field we read decides the wording of a finding. It was wrong as a
+principle. There are protocols where somebody else has done the work for
+fifteen years, and four groups of tools follow from that.
+
+**1. nmap's script set — already on the device, 610 scripts.** Used only in the
+`safe` category, never `vuln` or `brute`:
+
+| Script | Covers |
+|---|---|
+| `smb2-capabilities`, `smb2-security-mode` | SMB1, guest access, signing |
+| `ssh2-enum-algos`, `ssh-auth-methods` | SSH hardening (Terrapin, regreSSHion) |
+| `dns-recursion`, `dns-zone-transfer` | recursion, open zone transfer |
+| `ssl-enum-ciphers` | TLS versions and cipher order |
+| `http-security-headers`, `http-methods` | web surfaces beyond our own checks |
+
+The rule: script output is a *measurement*, and its wording is ours. A script
+that reports "vulnerable" is quoted, not copied — we do not hand a stranger's
+adjective to the user.
+
+**2. Small tools for what we cannot measure ourselves** (all in Debian trixie,
+arm64): `delv` (`bind9-dnsutils`) validates DNSSEC *itself* instead of believing
+a resolver's verdict — which is exactly what the flapping FRITZ!Box result
+showed we need; `ldnsutils` (`drill -S`) does the same, smaller; `ssh-audit`
+for KEX/MAC/strict-kex; `avahi-utils` for mDNS; `snmp` for the open port 161
+nobody has looked at; `mosquitto-clients` for MQTT without login; `arp-scan`
+for an inventory that does not depend on ICMP; `smbclient` (already installed)
+for guest access and share lists.
+
+**3. Tools that close a gap instead of describing it.** `needrestart -b` says
+which services still run old libraries — the exact hole where an update looks
+green while the daemon keeps the old code in memory. `debsecan` maps installed
+packages to open CVEs from the Debian tracker. `lynis` audits the host itself.
+`systemd-analyze security` scores every unit without an install. These belong
+to the device, not to the network, and the first two belong into `uuo`.
+
+**4. What we refuse.** `nikto`, `nuclei`, `openvas`/`gvm` and
+`nmap --script vuln`. They are active, loud, occasionally crash a service, and
+the Zero 2 W has 462 MB of RAM. Section 9b says *look, do not touch*; a scanner
+that guesses payloads has left that rule behind.
+
+One consequence, kept honest: a tool we call can be missing. Missing is not
+"clean" — the finding says the tool is not installed, the same way a silent
+resolver says `unbekannt` instead of `ok`.
+
+## 10. Deliberately not solved here
+- **The clock.** The Zero 2 W has no RTC; time has to come from the network.
+  That is an install concern.
+- **Update check and Tailscale.** Separate operations repository, so they do
+  not block the upstream merge.
+- **Network namespaces or rate limits.** Bjorn hammers; a real deployment
+  needs pacing, but that is a product decision, not a hardware adaptation.
+
+## 10a. What we take from the upstream V2/AI line - and what we build ourselves
+
+The branches `dev` (8 commits) and `ai` (15 more) are a breaking rewrite: 1150
+files against our line, and they know nothing of anything built after
+December 2026 - no `pruefer`, no `portstand`, no `panelerkennung`, no
+`findings`/`report`. Merging them would not add features, it would replace the
+program.
+
+They stay a **template**. The ideas are worth having; the architecture is not.
+
+| Idea in `dev`/`ai` | What we do with it |
+|---|---|
+| `action_scheduler.py`: trigger language (`on_new_port`, `on_service:S`, `on_has_cve`, `on_cred_found`, `on_interval`), queue with priority, cooldown, retry, expiry | **Take the concept.** It is the reaction layer a healer needs. Build it on our data: triggers read `findings` and `pruefer`, not a second database. |
+| Plugin/notifier hooks | **Take the shape.** One place where a result leaves the device (post, MCP, webhook), not five calls scattered around. |
+| LLM bridge, MCP server management, agent endpoint | **Partly.** `erklaeren.py` already is the second voice (design §9). What is missing is an endpoint an agent can ask. Build it on `webapp.py`, not on a V2 `web_utils` layer. |
+| Loki / Sentinel / HID, RL dashboard, `actions/*` attack set | **Do not take.** Attack tooling (design §0) and a dashboard without data. |
+| 23 `db_utils` modules, 28 `web_utils` | **Do not take.** We solved persistence with `netkb.csv` plus the SQLite history, both covered by tests. |
+
+The order follows the rule we set: one branch at a time, finished, merged into
+`entwicklung`, then deleted. No second state next to it.
+
+## 10b. The healer proposes - the human decides
+
+A scanner that only reports leaves the work to the reader. A scanner that acts
+on its own is an attack tool with good intentions: it changes systems nobody
+asked it to touch, at a moment nobody chose. This fork takes the third way, and
+it is a rule, not a preference:
+
+**Every change is proposed first, and the proposal is executable only after a
+human has said yes.** Always HITL - human in the loop (decision 12.12.2026).
+
+What a proposal must name before anyone can approve it:
+
+| Field | Why |
+|---|---|
+| `ziel` | which host, which service - never "the network" |
+| `was` | the exact action and its parameters, as it would run. Not "harden SMB" but "set `server signing = mandatory` in `/etc/samba/smb.conf` and reload smbd" |
+| `warum` | the evidence: finding, port state, checker result - with the date it was measured |
+| `wirkung` | what changes for the user afterwards (who can no longer connect, what breaks) |
+| `rueckweg` | how to undo it, and whether that needs a restart or a window |
+| `risiko` | what happens if it goes wrong, and on which devices it must not run |
+
+A proposal without those six is not a proposal, it is a wish.
+
+Further rules:
+
+- **The module never executes.** Approving records a decision. Execution is a
+  separate step with its own code path and its own tests - and it exists only
+  for actions that were written for it.
+- **Silence is not consent.** An unanswered proposal expires (default 7 days);
+  an approval older than the evidence is worthless.
+- **One open proposal per host and problem.** Cooldown after a rejection, so the
+  same suggestion does not reappear every scan.
+- **Human changes are recorded too.** If the human says "do it differently",
+  that text belongs to the decision - the next proposal should learn from it.
+- **No proposal for foreign devices.** The scanner may read a router; it does
+  not propose changes there. Owned devices only, and even then the human
+  decides.
+
+The reaction layer (`reaktion.py`) implements the first half: it turns findings,
+port states and checker results into proposals with the six fields, keeps them,
+and records decisions. It contains no execution path at all.
+
+## 11. Working rules
+- **Design first.** Changing something described here means changing this
+  document first.
+- **Blueprint:** `design.md` (what and why), `roadmap.md` (what is next),
+  `changelog.md` (what happened). None of them is a work log.
+- **Changelog** per keepachangelog.com, **without an `Unreleased` block** —
+  open work lives in the roadmap, not twice.
+- **Language follows the original repository: English leads.** `blaupause/*.md`
+  is English, the German counterpart sits next to it as `*-de.md`. Same rule as
+  the other projects (README.md / README-de.md).
+- **A version bump never breaks a running installation.** A release changes
+  existing installs through the installer, never through a note.
+- **Release cuts are tagged, intermediate states are not.** Internal series
+  `v0.1.0-alpha.1`, `-alpha.2`, …; a given commit is only tagged once it has
+  run on real hardware. Devices pick the highest `vX.Y.Z` tag with `sort -V`
+  (otherwise `v1.9.0` beats `v1.10.0`). Tags are immutable: a mistake gets a
+  new patch release, never a moved tag.
+

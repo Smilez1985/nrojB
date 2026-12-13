@@ -1,0 +1,121 @@
+{
+ "hinweis": "Nur lokale Modelle. Auswahl: erst aussortieren, was nicht lokal ist oder zu groß, dann das mit dem höchsten Rang. Rang = Eignung für einen deutschen Satz Begründung, nicht Benchmark-Platz.",
+ "ausschluss_muster": [
+  "cloud",
+  "online",
+  "embed",
+  "ocr"
+ ],
+ "modelle": [
+  {
+   "muster": "qwen3.6:27b",
+   "rang": 96,
+   "notiz": "neueste Qwen-Generation, 27B"
+  },
+  {
+   "muster": "qwen3.8:27b",
+   "rang": 95,
+   "notiz": "27B, gute deutsche Kurztexte"
+  },
+  {
+   "muster": "gemma4:31b",
+   "rang": 94,
+   "notiz": "größtes Gemma4"
+  },
+  {
+   "muster": "gemma4:26b",
+   "rang": 92,
+   "notiz": "26B, ausgewogen"
+  },
+  {
+   "muster": "qwen3.6:14b",
+   "rang": 91,
+   "notiz": "27B-Qualität mit weniger Last"
+  },
+  {
+   "muster": "gpt-oss:20b",
+   "rang": 90,
+   "notiz": "offenes Modell von OpenAI, sachlich"
+  },
+  {
+   "muster": "deepseek-r1:14b",
+   "rang": 88,
+   "notiz": "denkt nach, braucht länger"
+  },
+  {
+   "muster": "qwen3.5",
+   "rang": 85,
+   "notiz": "9,7B, schnell"
+  },
+  {
+   "muster": "qwen2.5:14b",
+   "rang": 84,
+   "notiz": "beste deutsche Kurztexte, braucht kräftigen Server"
+  },
+  {
+   "muster": "gemma3:12b",
+   "rang": 80,
+   "notiz": "knapp und sachlich"
+  },
+  {
+   "muster": "qwen2.5:7b",
+   "rang": 78,
+   "notiz": "guter Kompromiss aus Qualität und Tempo"
+  },
+  {
+   "muster": "deepseek-r1:8b",
+   "rang": 75,
+   "notiz": "klein, denkt trotzdem nach"
+  },
+  {
+   "muster": "llama3.1:8b",
+   "rang": 74,
+   "notiz": "solide, etwas geschwätzig"
+  },
+  {
+   "muster": "batiai/gemma4-e4b",
+   "rang": 72,
+   "notiz": "Gemma4-Ableger, 7,5B"
+  },
+  {
+   "muster": "gemopus",
+   "rang": 70,
+   "notiz": "Feintuning, Qualität unbekannt"
+  },
+  {
+   "muster": "qwen2.5-coder",
+   "rang": 55,
+   "notiz": "auf Code getrimmt, Prosa schwächer"
+  },
+  {
+   "muster": "qwen3-coder",
+   "rang": 55,
+   "notiz": "auf Code getrimmt, Prosa schwächer"
+  },
+  {
+   "muster": "qwen2.5:3b",
+   "rang": 50,
+   "notiz": "schnell, für einen Satz ausreichend"
+  },
+  {
+   "muster": "llama3.2:3b",
+   "rang": 48,
+   "notiz": "schnell, knapp"
+  },
+  {
+   "muster": "phi3.5",
+   "rang": 45,
+   "notiz": "klein und flott"
+  },
+  {
+   "muster": "llama3.2:1b",
+   "rang": 30,
+   "notiz": "nur als Notnagel"
+  },
+  {
+   "muster": "tinyllama",
+   "rang": 20,
+   "notiz": "zu schwach für Fachbegriffe"
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+# .github/dependabot.yml
+
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "."
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "fix(deps)"
+    open-pull-requests-limit: 5
+    # Nicht "dev": diesen Zweig gibt es hier nicht (er kam vom Upstream-Fork
+    # und stand seit dem 24.01.2026 still). Dependabot legte seine Zweige
+    # deshalb neben unserer Arbeit ab, wo sie niemand liest -- am 12.12.2026
+    # lagen sechs davon herum, der älteste vom 16.02.2026.
+    target-branch: "entwicklung"
