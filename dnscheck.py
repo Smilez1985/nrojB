@@ -121,8 +121,9 @@ def query(host, name, qtype=A, timeout=4, port=STANDARD_PORT, qclass=CLASS_IN):
     if len(raw) < 2 or struct.unpack_from(">H", raw, 0)[0] != ident:
         result["error"] = "answer id does not match"
         return result
-    result.update(parse(raw))
-    result["answered"] = not result["error"]
+    parsed = parse(raw)
+    result.update(parsed)
+    result["answered"] = parsed["error"] == ""
     return result
 
 

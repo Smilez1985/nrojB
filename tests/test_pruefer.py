@@ -35,19 +35,21 @@ class Zaehler:
     def __init__(self, smb=None, web=None, dns=None, ssh=None):
         self.smb_aufrufe, self.web_aufrufe, self.dns_aufrufe = [], [], []
         self.ssh_aufrufe = []
-        self.ssh_antwort = ssh or {"host": "x", "port": 22, "erreichbar": True,
-                                   "fehler": "", "werkzeug": True,
+        self.ssh_antwort = ssh or {"host": "x", "port": 22, "reachable": True,
+                                   "error": "", "tool": True,
                                    "algos": {"kex_algorithms": ["curve25519-sha256",
                                                                 "kex-strict-s-v00@openssh.com"],
                                              "server_host_key_algorithms": ["ssh-ed25519"],
                                              "encryption_algorithms": ["aes256-ctr"],
                                              "mac_algorithms": ["hmac-sha2-256"]},
-                                   "skripte": ["ssh2-enum-algos"]}
-        self.dns_antwort = dns or {"host": "x", "port": 53, "erreichbar": True,
-                                   "fehler": "", "rekursion": "offen",
-                                   "dnssec": "nicht", "version": None,
-                                   "kontrollname": "example.com",
-                                   "dnssec_probe": "dnssec-failed.org"}
+                                   "scripts": ["ssh2-enum-algos"]}
+        self.dns_antwort = dns or {"host": "x", "port": 53, "reachable": True,
+                                   "error": "", "recursion": "open",
+                                   "dnssec": "not", "version": None,
+                                   "control_name": "example.com",
+                                   "rebind": {"private": "filtered",
+                                              "loopback": "filtered",
+                                              "linklocal": "filtered"}}
         self.smb_antwort = smb or {"erreichbar": True, "signierung": "moeglich",
                                    "dialekt": "3.0.2", "security_mode": 1}
         self.web_antwort = web or {"host": "x", "port": 80, "erreichbar": True,
@@ -79,8 +81,8 @@ class Zaehler:
 def mit_ersatz(zaehler):
     pruefer.smbcheck.pruefe = zaehler.smb
     pruefer.webcheck.pruefe = zaehler.web
-    pruefer.dnscheck.pruefe = zaehler.dns
-    pruefer.nsecheck.pruefe = zaehler.ssh
+    pruefer.dnscheck.probe = zaehler.dns
+    pruefer.nsecheck.probe = zaehler.ssh
 
 
 def test_ssh_wird_nach_den_algorithmen_gefragt():

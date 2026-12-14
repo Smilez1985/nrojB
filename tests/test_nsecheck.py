@@ -108,12 +108,7 @@ def test_clean_service_is_an_ok():
 
 def test_missing_tool_is_a_finding():
     failures = 0
-    old = nsecheck.shutil.which
-    nsecheck.shutil.which = lambda *a, **k: None
-    try:
-        lines = nsecheck.findings({"reachable": False})
-    finally:
-        nsecheck.shutil.which = old
+    lines = nsecheck.findings({"reachable": False, "tool": False})
     failures += check(len(lines) == 1 and lines[0]["severity"] == "notice",
                       "a missing nmap yields a notice, not silence")
     failures += check("not installed" in lines[0]["text"],

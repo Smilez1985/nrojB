@@ -40,6 +40,8 @@ _attrappe("getmac", get_mac_address=lambda *a, **k: None)
 
 _spec = importlib.util.spec_from_file_location(
     "scanning_unter_test", os.path.join(WURZEL, "actions", "scanning.py"))
+if _spec is None or _spec.loader is None:      # der Pfad muss stimmen, sonst ist
+    raise SystemExit("scanning.py nicht gefunden")   # der Test wertlos
 scanning = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(scanning)
 
