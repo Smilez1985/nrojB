@@ -433,10 +433,7 @@ class Display:
 
                 # Get frise position based on display type
                 frise_x, frise_y = self.get_frise_position()
-                # The avatar belongs to the mirrored title: hair and face are
-                # flipped around their own centre, so they still sit where they
-                # did. Nothing else about the drawing changes.
-                image.paste(ImageOps.mirror(self.shared_data.frise), (frise_x, frise_y))
+                image.paste(self.shared_data.frise, (frise_x, frise_y))
 
                 draw.rectangle((1, 1, self.shared_data.width - 1, self.shared_data.height - 1), outline=0)
                 draw.line((1, 20, self.shared_data.width - 1, 20), fill=0)
@@ -447,7 +444,7 @@ class Display:
                 y_text = int(90 * self.scale_factor_y)
 
                 if self.main_image is not None:
-                    image.paste(ImageOps.mirror(self.main_image), (self.shared_data.x_center1, self.shared_data.y_bottom1))
+                    image.paste(self.main_image, (self.shared_data.x_center1, self.shared_data.y_bottom1))
                 else:
                     logger.error("Main image not found in shared_data.")
 

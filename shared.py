@@ -21,7 +21,7 @@ import time
 import csv
 import logging
 import subprocess
-from PIL import Image, ImageFont 
+from PIL import Image, ImageOps, ImageFont 
 from logger import Logger
 from epd_helper import EPDHelper
 
@@ -706,13 +706,18 @@ class SharedData:
 
 
     def load_image(self, image_path):
+        """Load an image - mirrored, always.
 
-        """Load an image."""
+        Every picture on the panel comes through here, and every one of them is
+        flipped horizontally: the title reads nrojb, so the figures next to it
+        look the same way. One choke point instead of a mirror call at every
+        paste - a new image file cannot forget it.
+        """
         try:
             if not os.path.exists(image_path):
                 logger.warning(f"Warning: {image_path} does not exist.")
                 return None
-            return Image.open(image_path)
+            return ImageOps.mirror(Image.open(image_path))
         except Exception as e:
             logger.error(f"Error loading image {image_path}: {e}")
             raise
