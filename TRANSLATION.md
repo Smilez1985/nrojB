@@ -10,6 +10,13 @@ parts. The translation is a work item with a progress list, not a claim.
 - `dnscheck.py`, `tests/test_dnscheck.py` - recursion, DNSSEC (two probes),
   rebinding per range.
 - `nsecheck.py`, `tests/test_nsecheck.py` - nmap's safe scripts, SSH algorithms.
+- `smbcheck.py`, `tests/test_smbcheck.py` - SMB negotiation, three signing states.
+- **File names and identifiers**: `pruefer` -> `checker`, `takt` -> `cadence`,
+  `portstand` -> `portstate`, `erklaeren` -> `explain`, `reaktion` -> `reaction`,
+  `panelerkennung` -> `paneldetect`, `portgedaechtnis` -> `portmemory`, including
+  tests, `tools/` and the web assets.
+- **E-paper title**: the ancestor's word is drawn into its own plane and mirrored
+  (it reads nrojb); counters and status text are untouched.
 
 Convention from those two: a check module offers `probe(host, port, timeout)`
 returning a dict and `findings(result)` returning a list of
