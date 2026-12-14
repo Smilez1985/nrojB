@@ -28,15 +28,15 @@ def test_verbinder():
             text = datei.read()
 
         print(f"{name}_connector.py")
-        fehler += pruefe("from takt import Takt" in text, "  Takt importiert")
-        fehler += pruefe("self.takt = Takt(" in text, "  Takt je Ziel erzeugt")
-        fehler += pruefe("range(self.takt.threads)" in text,
+        fehler += pruefe("from cadence import Takt" in text, "  Takt importiert")
+        fehler += pruefe("self.cadence = Takt(" in text, "  Takt je Ziel erzeugt")
+        fehler += pruefe("range(self.cadence.threads)" in text,
                          "  Fadenzahl aus der Taktung")
         fehler += pruefe(not re.search(r"range\(40\)", text),
                          "  keine festen 40 Fäden mehr")
-        fehler += pruefe("self.takt.versuch()" in text,
+        fehler += pruefe("self.cadence.versuch()" in text,
                          "  Versuch wird gezählt und getaktet")
-        fehler += pruefe("self.takt.erfolg()" in text and "self.takt.fehlschlag()" in text,
+        fehler += pruefe("self.cadence.erfolg()" in text and "self.cadence.fehlschlag()" in text,
                          "  Treffer und Fehlschlag werden gemeldet")
         # Warten statt drehen: die alte Schleife fragte queue.empty() ohne Pause
         # ab und hielt einen Kern bei 100 Prozent, solange der Lauf dauerte.

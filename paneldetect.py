@@ -1,4 +1,4 @@
-"""panelerkennung.py - Welches Panel hängt dran? Gemessen, nicht geglaubt.
+"""paneldetect.py - Welches Panel hängt dran? Gemessen, nicht geglaubt.
 
 Das Problem (05.12.2026): In der Konfiguration stand `epd_type: epd2in13_V4`
 (einflächig), verbaut war die 3-Farb-Variante. Der Dienst lud den falschen

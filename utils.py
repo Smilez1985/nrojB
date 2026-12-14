@@ -195,8 +195,8 @@ class WebUtils:
         ohne nachzufragen, was gemeint ist.
         """
         try:
-            import reaktion
-            daten = reaktion.laden()
+            import reaction
+            daten = reaction.laden()
             antwort = json.dumps(daten, ensure_ascii=False).encode("utf-8")
             handler.send_response(200)
             handler.send_header("Content-type", "application/json; charset=utf-8")
@@ -229,10 +229,10 @@ class WebUtils:
             return self._reaktion_antwort(handler, 400, {"status": "error",
                                                          "message": "id und entscheidung fehlen"})
         try:
-            import reaktion
-            daten = reaktion.laden()
-            reaktion.entscheiden(daten, kennung, entscheidung, grund, durch="web")
-            reaktion.speichern(daten)
+            import reaction
+            daten = reaction.laden()
+            reaction.entscheiden(daten, kennung, entscheidung, grund, durch="web")
+            reaction.speichern(daten)
             self.logger.info(f"Vorschlag {kennung} -> {entscheidung}" + (f" ({grund})" if grund else ""))
         except KeyError:
             return self._reaktion_antwort(handler, 404, {"status": "error",
@@ -363,7 +363,7 @@ class WebUtils:
         Schluessel, kommt der Grund zurueck - kein Fehler, keine Ausnahme.
         """
         try:
-            import erklaeren
+            import explain
             import findings
             from urllib.parse import parse_qs, urlparse
 
@@ -391,8 +391,8 @@ class WebUtils:
             if befund is None:
                 antwort = {"text": None, "grund": "Befund nicht gefunden"}
             else:
-                geht, grund = erklaeren.bereit(self.shared_data.config)
-                antwort = {"text": erklaeren.erklaere(befund, self.shared_data.config) if geht else None,
+                geht, grund = explain.bereit(self.shared_data.config)
+                antwort = {"text": explain.erklaere(befund, self.shared_data.config) if geht else None,
                            "grund": "" if geht else grund}
 
             roh = json.dumps(antwort, ensure_ascii=False).encode("utf-8")

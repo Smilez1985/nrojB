@@ -459,9 +459,9 @@ A check that nobody runs is a comment. `smbcheck` and `webcheck` existed since
 04.12.2026, returned JSON to the console, and appeared nowhere else — no run
 across the network, no line in the findings page, none in the report.
 
-`pruefer.py` is that run: it takes the hosts from the knowledge base and checks
+`checker.py` is that run: it takes the hosts from the knowledge base and checks
 only where the scan has seen the port open. Its result lands in
-`data/state/pruefer.json`, and both the findings page and the report read it
+`data/state/checker.json`, and both the findings page and the report read it
 from there. The interval is its own (`pruefer_intervall_minuten`, default 30)
 and not tied to idle time - long brute-force runs would starve it, the same
 mistake the vulnerability pass already made once.
@@ -576,7 +576,7 @@ resolver says `unbekannt` instead of `ok`.
 
 The branches `dev` (8 commits) and `ai` (15 more) are a breaking rewrite: 1150
 files against our line, and they know nothing of anything built after
-December 2026 - no `pruefer`, no `portstand`, no `panelerkennung`, no
+December 2026 - no `checker`, no `portstate`, no `paneldetect`, no
 `findings`/`report`. Merging them would not add features, it would replace the
 program.
 
@@ -584,9 +584,9 @@ They stay a **template**. The ideas are worth having; the architecture is not.
 
 | Idea in `dev`/`ai` | What we do with it |
 |---|---|
-| `action_scheduler.py`: trigger language (`on_new_port`, `on_service:S`, `on_has_cve`, `on_cred_found`, `on_interval`), queue with priority, cooldown, retry, expiry | **Take the concept.** It is the reaction layer a healer needs. Build it on our data: triggers read `findings` and `pruefer`, not a second database. |
+| `action_scheduler.py`: trigger language (`on_new_port`, `on_service:S`, `on_has_cve`, `on_cred_found`, `on_interval`), queue with priority, cooldown, retry, expiry | **Take the concept.** It is the reaction layer a healer needs. Build it on our data: triggers read `findings` and `checker`, not a second database. |
 | Plugin/notifier hooks | **Take the shape.** One place where a result leaves the device (post, MCP, webhook), not five calls scattered around. |
-| LLM bridge, MCP server management, agent endpoint | **Partly.** `erklaeren.py` already is the second voice (design §9). What is missing is an endpoint an agent can ask. Build it on `webapp.py`, not on a V2 `web_utils` layer. |
+| LLM bridge, MCP server management, agent endpoint | **Partly.** `explain.py` already is the second voice (design §9). What is missing is an endpoint an agent can ask. Build it on `webapp.py`, not on a V2 `web_utils` layer. |
 | Loki / Sentinel / HID, RL dashboard, `actions/*` attack set | **Do not take.** Attack tooling (design §0) and a dashboard without data. |
 | 23 `db_utils` modules, 28 `web_utils` | **Do not take.** We solved persistence with `netkb.csv` plus the SQLite history, both covered by tests. |
 
@@ -631,7 +631,7 @@ Further rules:
   not propose changes there. Owned devices only, and even then the human
   decides.
 
-The reaction layer (`reaktion.py`) implements the first half: it turns findings,
+The reaction layer (`reaction.py`) implements the first half: it turns findings,
 port states and checker results into proposals with the six fields, keeps them,
 and records decisions. It contains no execution path at all.
 

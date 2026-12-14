@@ -1,4 +1,4 @@
-"""takt.py - Taktung für Anmeldeversuche.
+"""cadence.py - Taktung für Anmeldeversuche.
 
 Bjorn hat bisher mit 40 Fäden ohne Pause geraten. Gegen einen Rasen von
 Versuchszahlen antwortet echte Hardware mit Sperren, und ein gesperrtes Konto

@@ -140,9 +140,9 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
             self.web_utils.serve_findings_refresh(self)
         elif self.path == '/findings':
             self.web_utils.serve_findings(self)
-        elif self.path == '/reaktion.html':
-            self.serve_file_gzipped(os.path.join(self.shared_data.webdir, 'reaktion.html'), 'text/html')
-        elif self.path == '/reaktion':
+        elif self.path == '/reaction.html':
+            self.serve_file_gzipped(os.path.join(self.shared_data.webdir, 'reaction.html'), 'text/html')
+        elif self.path == '/reaction':
             self.web_utils.serve_reaktion(self)
         elif self.path == '/history.html':
             self.serve_file_gzipped(os.path.join(self.shared_data.webdir, 'history.html'), 'text/html')
@@ -201,7 +201,7 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
         # Handle POST requests for saving configuration, connecting to Wi-Fi, clearing files, rebooting, and shutting down.
         if not self._require_auth():
             return
-        if self.path == '/reaktion/entscheiden':
+        if self.path == '/reaction/entscheiden':
             self.web_utils.entscheide_reaktion(self)
         elif self.path == '/save_config':
             self.web_utils.save_configuration(self)

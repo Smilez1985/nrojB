@@ -6,7 +6,7 @@
 # installierte, bekam also ein anderes Programm als das, was getestet war.
 #
 # Gegenprobe auf dem Gerät:
-#     venv/bin/python tools/pruefe_abhaengigkeiten.py
+#     venv/bin/python tools/check_dependencies.py
 #
 # Nicht per pip, sondern aus dem Betriebssystem:
 #     gpiozero (python3-gpiozero) - liefert die Pins für die Anzeige

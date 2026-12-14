@@ -34,7 +34,7 @@ full of `[x]` claims "nothing open" after a year and is wrong.
       `smb2-capabilities` (SMB1, guest access - the two SMB items above) and
       `ssh2-enum-algos` (SSH hardening). Next step: one `nsecheck.py` that runs
       nmap with an explicit script list, parses the XML, and hands rows to
-      `pruefer.py`; only the `safe` category, and a missing script is said out
+      `checker.py`; only the `safe` category, and a missing script is said out
       loud instead of skipped.
 
 - [ ] **Small tools for what we cannot measure ourselves**
@@ -98,8 +98,8 @@ full of `[x]` claims "nothing open" after a year and is wrong.
 
 ## Open ends, named
 
-- **The reaction layer has one rule.** `reaktion.py` turns a finding into a
-  proposal only for `pruefer:smb` with "no signing at all"; everything else is
+- **The reaction layer has one rule.** `reaction.py` turns a finding into a
+  proposal only for `checker:smb` with "no signing at all"; everything else is
   still a hint. Each new check (DNS recursion, SMB1, guest access) brings its
   own rule - and each one needs its six fields, not a template.
 

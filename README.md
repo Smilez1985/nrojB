@@ -58,7 +58,7 @@ code: it says what this project is *not*, and every rule in it was paid for.
 - **Vulnerability assessment**: an nmap vulnerability pass, classified into
   *confirmed*, *conditional* and *unchecked*. "Conditional" and "unchecked" are
   first-class results; an empty list is not the same as a clean network.
-- **Non-invasive checks** (`pruefer.py`, every 30 minutes): SMB signing, TLS
+- **Non-invasive checks** (`checker.py`, every 30 minutes): SMB signing, TLS
   versions and certificates, web security headers, DNS recursion / DNSSEC /
   rebinding per range, SSH algorithm lists and strict-kex. Everything is a
   handshake, a header or a negotiation — no login, no payload, no write.

@@ -4,7 +4,7 @@ Laeuft ohne Testrahmen:  python3 tests/test_abhaengigkeiten.py
 
 Der Befund vom 12.12.2026: In requirements.txt stand Pillow 9.4.0, auf dem
 Geraet lief 13.0.0 - bei fast jeder Zeile. Das Werkzeug, das das gefunden
-haette, ist tools/pruefe_abhaengigkeiten.py; hier wird es selbst geprueft.
+haette, ist tools/check_dependencies.py; hier wird es selbst geprueft.
 """
 
 import os
@@ -14,7 +14,7 @@ import tempfile
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(WURZEL, "tools"))
 
-import pruefe_abhaengigkeiten as pa  # noqa: E402
+import check_dependencies as pa  # noqa: E402
 
 
 def pruefe(bedingung, text):
@@ -75,7 +75,7 @@ def test_datei_im_repo_ist_gepinnt():
                      "RPi.GPIO ist raus (wird nicht gebraucht, gpiozero kommt vom System)")
     with open(os.path.join(WURZEL, "requirements.txt"), encoding="utf-8") as datei:
         text = datei.read()
-    fehler += pruefe("pruefe_abhaengigkeiten.py" in text,
+    fehler += pruefe("check_dependencies.py" in text,
                      "die Datei nennt ihre eigene Gegenprobe")
     return fehler
 

@@ -1,4 +1,4 @@
-"""portstand.py - der Portstand eines Hosts: offen, verschwunden, vergessen.
+"""portstate.py - der Portstand eines Hosts: offen, verschwunden, vergessen.
 
 Warum eigene Datei: `actions/scanning.py` zieht nmap, pandas, netifaces und die
 Rich-Oberflaeche mit. Diese Regel ist reine Arithmetik auf Mengen und muss ohne

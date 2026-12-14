@@ -377,19 +377,19 @@ class Orchestrator:
             return
         self.last_pruefer_lauf = jetzt
         try:
-            import pruefer
-            ergebnis = pruefer.sammle(current_data)
-            pruefer.schreiben(ergebnis)
+            import checker
+            ergebnis = checker.sammle(current_data)
+            checker.schreiben(ergebnis)
             logger.info("Prüfer: %d Hosts, %d hoch, %d Hinweise, %d ohne Beanstandung"
                         % (ergebnis["hosts_geprueft"], ergebnis["zaehlung"]["hoch"],
                            ergebnis["zaehlung"]["hinweis"], ergebnis["zaehlung"]["ok"]))
             # Aus dem frischen Prüferstand Vorschläge bauen. Nur Vorschläge -
             # ausgeführt wird nichts, der Mensch entscheidet (Design 10b).
             try:
-                import reaktion
-                vorher = len(reaktion.laden().get("vorschlaege") or [])
-                bestand = reaktion.einarbeiten(reaktion.laden(), reaktion.aus_pruefer(ergebnis))
-                reaktion.speichern(bestand)
+                import reaction
+                vorher = len(reaction.laden().get("vorschlaege") or [])
+                bestand = reaction.einarbeiten(reaction.laden(), reaction.aus_pruefer(ergebnis))
+                reaction.speichern(bestand)
                 neu_anzahl = len(bestand.get("vorschlaege") or []) - vorher
                 if neu_anzahl > 0:
                     logger.info(f"Heiler: {neu_anzahl} neue(r) Vorschlag/Vorschläge "

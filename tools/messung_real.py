@@ -49,7 +49,7 @@ def ein_versuch():
         client.close()
 
 
-def stufe(anzahl_jobs, dauer, faeden_je_job=4, takt=0.25):
+def stufe(anzahl_jobs, dauer, faeden_je_job=4, cadence=0.25):
     ende = [time.monotonic() + dauer]
     zaehler = []
     sperre = threading.Lock()
@@ -57,7 +57,7 @@ def stufe(anzahl_jobs, dauer, faeden_je_job=4, takt=0.25):
     def faden():
         lokal = 0
         while time.monotonic() < ende[0]:
-            time.sleep(takt)
+            time.sleep(cadence)
             ein_versuch()
             lokal += 1
         with sperre:

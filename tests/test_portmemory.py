@@ -14,7 +14,7 @@ import sys
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, WURZEL)
 
-import portstand  # noqa: E402  (braucht den Pfad oben)
+import portstate  # noqa: E402  (braucht den Pfad oben)
 
 
 def pruefe(bedingung, text):
@@ -27,7 +27,7 @@ TAGE = {"20", "21", "22", "23", "25", "53", "80", "139", "443", "445", "8080"}
 
 def test_verschwindet_und_wird_gemerkt():
     fehler = 0
-    stand, weg = portstand.ports_fortschreiben(
+    stand, weg = portstate.ports_fortschreiben(
         alt={"53", "80", "139", "443", "445"}, neu={"53", "80", "443"},
         geprueft=TAGE, gedaechtnis="", heute="2026-12-05", tage=14)
     fehler += pruefe(stand == "53;80;443", f"Stand ohne die geschlossenen (war: {stand})")
@@ -38,7 +38,7 @@ def test_verschwindet_und_wird_gemerkt():
 
 def test_bleibt_gemerkt_und_behaelt_das_datum():
     fehler = 0
-    stand, weg = portstand.ports_fortschreiben(
+    stand, weg = portstate.ports_fortschreiben(
         alt={"53", "80"}, neu={"53"}, geprueft=TAGE,
         gedaechtnis="445@2026-12-03", heute="2026-12-05", tage=14)
     fehler += pruefe("445@2026-12-03" in weg,
@@ -51,12 +51,12 @@ def test_bleibt_gemerkt_und_behaelt_das_datum():
 
 def test_wird_vergessen():
     fehler = 0
-    _, weg = portstand.ports_fortschreiben(
+    _, weg = portstate.ports_fortschreiben(
         alt={"53"}, neu={"53"}, geprueft=TAGE,
         gedaechtnis="445@2026-12-03", heute="2026-12-20", tage=14)
     fehler += pruefe(weg == "", f"nach 17 Tagen vergessen (war: {weg})")
 
-    _, weg = portstand.ports_fortschreiben(
+    _, weg = portstate.ports_fortschreiben(
         alt={"53"}, neu={"53"}, geprueft=TAGE,
         gedaechtnis="445@2026-12-03", heute="2026-12-17", tage=14)
     fehler += pruefe(weg == "445@2026-12-03", f"nach 14 Tagen noch da (war: {weg})")
@@ -65,7 +65,7 @@ def test_wird_vergessen():
 
 def test_wieder_offen_loescht_das_gedaechtnis():
     fehler = 0
-    stand, weg = portstand.ports_fortschreiben(
+    stand, weg = portstate.ports_fortschreiben(
         alt={"53"}, neu={"53", "445"}, geprueft=TAGE,
         gedaechtnis="445@2026-12-03;8080@2026-12-04", heute="2026-12-05", tage=14)
     fehler += pruefe(stand == "53;445", f"445 steht wieder im Stand (war: {stand})")
@@ -77,7 +77,7 @@ def test_wieder_offen_loescht_das_gedaechtnis():
 def test_unGeprueftes_bleibt_stehen():
     """Schweigen ist kein Beweis: was nicht angefasst wurde, gilt nicht als zu."""
     fehler = 0
-    stand, weg = portstand.ports_fortschreiben(
+    stand, weg = portstate.ports_fortschreiben(
         alt={"22", "3306", "5900"}, neu={"22"}, geprueft={"20", "22", "80"},
         gedaechtnis="", heute="2026-12-05", tage=14)
     fehler += pruefe(stand == "22;3306;5900", f"unbefragte Ports bleiben (war: {stand})")
@@ -87,7 +87,7 @@ def test_unGeprueftes_bleibt_stehen():
 
 def test_unlesbarer_eintrag_wird_nicht_geraten():
     fehler = 0
-    _, weg = portstand.ports_fortschreiben(
+    _, weg = portstate.ports_fortschreiben(
         alt=set(), neu=set(), geprueft=TAGE,
         gedaechtnis="445;;kaputt;80@nichtdatum", heute="2026-12-05", tage=14)
     fehler += pruefe(weg == "", f"Müll faellt raus statt zu zaehlen (war: {weg})")
@@ -102,7 +102,7 @@ def test_keine_antwort_ist_kein_zu():
     Dienst ins Gedaechtnis, obwohl er laeuft.
     """
     fehler = 0
-    stand, weg = portstand.ports_fortschreiben(
+    stand, weg = portstate.ports_fortschreiben(
         alt={"445", "8080"}, neu={"8080"}, geprueft={"8080"},
         gedaechtnis="", heute="2026-12-05", tage=14)
     fehler += pruefe(stand == "445;8080",
@@ -110,7 +110,7 @@ def test_keine_antwort_ist_kein_zu():
     fehler += pruefe(weg == "", f"und wandert nicht ins Gedaechtnis (war: {weg})")
 
     # Gegenstueck: antwortet der Host mit RST, ist 445 wirklich zu.
-    stand, weg = portstand.ports_fortschreiben(
+    stand, weg = portstate.ports_fortschreiben(
         alt={"445", "8080"}, neu={"8080"}, geprueft={"445", "8080"},
         gedaechtnis="", heute="2026-12-05", tage=14)
     fehler += pruefe(stand == "8080" and "445@2026-12-05" in weg,

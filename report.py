@@ -160,16 +160,16 @@ def bericht_bauen(befunde, verlauf=None, katalog=None, zeit=None,
         # Prüfungen ohne CVE: eigene Sektion, eigene Aussage. Ein fehlender
         # Sicherheits-Header ist kein CVE und darf nicht als Befund mit Stufe
         # durchgehen - aber verschweigen darf man ihn auch nicht.
-        "pruefer": {
-            "stand": (befund_daten.get("pruefer") or {}).get("stand"),
-            "zaehlung": (befund_daten.get("pruefer") or {}).get("zaehlung") or {},
+        "checker": {
+            "stand": (befund_daten.get("checker") or {}).get("stand"),
+            "zaehlung": (befund_daten.get("checker") or {}).get("zaehlung") or {},
             "befunde": [{
                 "host": saeubern(b.get("ip"), 40),
                 "ziel": saeubern(b.get("ziel"), 60),
                 "pruefung": saeubern(b.get("pruefung"), 12),
                 "schwere": saeubern(b.get("schwere"), 12),
                 "text": saeubern(b.get("text"), 200),
-            } for b in ((befund_daten.get("pruefer") or {}).get("befunde") or [])],
+            } for b in ((befund_daten.get("checker") or {}).get("befunde") or [])],
         },
         "herkunft": FELD_HERKUNFT,
         "hosts": [{
@@ -284,15 +284,15 @@ def markdown(bericht):
                 neu=", ".join(str(p) for p in h.get("new_ports", [])) or "",
                 weg=weg or ""))
 
-    pruefer = bericht.get("pruefer") or {}
-    if pruefer.get("befunde"):
+    checker = bericht.get("checker") or {}
+    if checker.get("befunde"):
         teile += ["", "## Prüfungen ohne CVE", "",
-                  f"Stand: {pruefer.get('stand') or 'unbekannt'} — "
-                  f"{pruefer['zaehlung'].get('hoch', 0)} dringend, "
-                  f"{pruefer['zaehlung'].get('hinweis', 0)} Hinweise, "
-                  f"{pruefer['zaehlung'].get('ok', 0)} ohne Beanstandung.", "",
+                  f"Stand: {checker.get('stand') or 'unbekannt'} — "
+                  f"{checker['zaehlung'].get('hoch', 0)} dringend, "
+                  f"{checker['zaehlung'].get('hinweis', 0)} Hinweise, "
+                  f"{checker['zaehlung'].get('ok', 0)} ohne Beanstandung.", "",
                   "| Ziel | Prüfung | Schwere | Ergebnis |", "|---|---|---|---|"]
-        for b in pruefer["befunde"]:
+        for b in checker["befunde"]:
             teile.append("| {ziel} | {pruefung} | {schwere} | {text} |".format(**b))
 
     if bericht.get("hinweis_aussen"):

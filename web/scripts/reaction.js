@@ -1,7 +1,7 @@
-// reaktion.js - Vorschläge ansehen und entscheiden.
+// reaction.js - Vorschläge ansehen und entscheiden.
 //
 // Die Seite entscheidet nichts selbst: sie schickt die Entscheidung des
-// Menschen an /reaktion/entscheiden. Ausgeführt wird dort nichts (Design 10b) -
+// Menschen an /reaction/entscheiden. Ausgeführt wird dort nichts (Design 10b) -
 // die Antwort der Gegenseite sagt das ausdrücklich.
 
 const FELDER = [
@@ -59,7 +59,7 @@ async function entscheiden(knopf, entscheidung) {
     const grund = (zeile.querySelector('input').value || '').trim();
     zeile.querySelectorAll('button').forEach(k => { k.disabled = true; });
     try {
-        const antwort = await fetch('/reaktion/entscheiden', {
+        const antwort = await fetch('/reaction/entscheiden', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({id, entscheidung, grund}),
@@ -79,7 +79,7 @@ async function entscheiden(knopf, entscheidung) {
 
 async function laden() {
     try {
-        const antwort = await fetch('/reaktion', {cache: 'no-store'});
+        const antwort = await fetch('/reaction', {cache: 'no-store'});
         zeichnen(await antwort.json());
     } catch (fehler) {
         document.getElementById('liste').innerHTML =

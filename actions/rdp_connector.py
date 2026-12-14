@@ -13,7 +13,7 @@ from rich.console import Console
 from rich.progress import Progress, BarColumn, TextColumn, SpinnerColumn
 from queue import Queue
 from shared import SharedData
-from takt import Takt
+from cadence import Takt
 from logger import Logger
 
 # Configure the logger
@@ -124,12 +124,12 @@ class RDPConnector:
                 break
 
             adresse_ip, user, password, mac_address, hostname, port = self.queue.get()
-            self.takt.versuch()
+            self.cadence.versuch()
             gelungen = self.rdp_connect(adresse_ip, user, password)
             if gelungen:
-                self.takt.erfolg()
+                self.cadence.erfolg()
             else:
-                self.takt.fehlschlag()
+                self.cadence.fehlschlag()
             if gelungen:
                 with self.lock:
                     self.results.append([mac_address, adresse_ip, hostname, user, password, port])
@@ -165,8 +165,8 @@ class RDPConnector:
 
 
             # Taktung: Fadenzahl, Pause je Versuch, Sperre nach Fehlschlaegen.
-            self.takt = Takt(getattr(self.shared_data, "config", {}) or {})
-            for _ in range(self.takt.threads):
+            self.cadence = Takt(getattr(self.shared_data, "config", {}) or {})
+            for _ in range(self.cadence.threads):
                 t = threading.Thread(target=self.worker, args=(progress, task_id, success_flag))
                 t.start()
                 threads.append(t)

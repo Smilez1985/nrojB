@@ -160,7 +160,7 @@ class SharedData:
             "max_cves_per_host": 5,
             "failed_retry_delay": 600,
             "success_retry_delay": 900,
-            # Taktung der Anmeldeversuche (siehe takt.py). Ohne Pause und mit
+            # Taktung der Anmeldeversuche (siehe cadence.py). Ohne Pause und mit
             # 40 Faeden loest Bjorn Sperren aus; 4 Faeden und 250 ms sind der
             # Kompromiss zwischen Tempo und Ruecksicht.
             "takt_threads": 4,
@@ -171,7 +171,7 @@ class SharedData:
             # (tools/messung_real.py): vier belegen bereits einen ganzen Kern,
             # sechs bringen wegen der GIL nichts mehr.
             "parallel_hosts": 3,
-            # Optionales AI-Fenster (siehe erklaeren.py). Aus, solange niemand
+            # Optionales AI-Fenster (siehe explain.py). Aus, solange niemand
             # es einschaltet; der Schluessel steht NIE hier, nur der Name der
             # Umgebungsvariablen, in der er liegt.
             "ai_enabled": False,
@@ -338,8 +338,8 @@ class SharedData:
             # keine Wahrheit: sie stand schon einmal auf einem Panel, das nicht
             # verbaut war, und niemand hat es gemerkt (05.12.2026).
             try:
-                import panelerkennung
-                erkennung = panelerkennung.erkenne(hinweis=self.config.get("epd_type"))
+                import paneldetect
+                erkennung = paneldetect.erkenne(hinweis=self.config.get("epd_type"))
             except Exception as exc:      # noqa: BLE001 - Erkennung darf nie werfen
                 erkennung = {"treiber": None, "grund": f"Erkennung fehlgeschlagen: {exc}"}
             if erkennung.get("treiber"):

@@ -3,8 +3,8 @@
 Laeuft ohne Testrahmen:  python3 tests/test_reaktion_web.py
 
 Der Weg ist kurz und soll es bleiben:
-    GET  /reaktion                -> Vorschläge als JSON
-    POST /reaktion/entscheiden    -> Entscheidung festhalten
+    GET  /reaction                -> Vorschläge als JSON
+    POST /reaction/entscheiden    -> Entscheidung festhalten
 Eine Freigabe schreibt nur die Entscheidung fest (Design §10b); es gibt in
 diesem Zweig keinen Code, der etwas ausführt.
 """
@@ -17,7 +17,7 @@ import tempfile
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, WURZEL)
 
-import reaktion  # noqa: E402
+import reaction  # noqa: E402
 import utils  # noqa: E402
 
 
@@ -65,28 +65,28 @@ def dienst(ablage):
 
 
 def mit_ablage(ablage, fn):
-    alt = reaktion.ABLAGE
-    reaktion.ABLAGE = ablage
+    alt = reaction.ABLAGE
+    reaction.ABLAGE = ablage
     try:
         return fn()
     finally:
-        reaktion.ABLAGE = alt
+        reaction.ABLAGE = alt
 
 
 def test_entscheiden_schreibt_fest_und_meldet_klar():
     fehler = 0
     with tempfile.TemporaryDirectory() as tmp:
-        ablage = os.path.join(tmp, "reaktion.json")
+        ablage = os.path.join(tmp, "reaction.json")
 
         def lauf():
-            daten = reaktion.einarbeiten({"vorschlaege": [], "entscheidungen": []},
-                                         reaktion.aus_pruefer({"befunde": [{
+            daten = reaction.einarbeiten({"vorschlaege": [], "entscheidungen": []},
+                                         reaction.aus_pruefer({"befunde": [{
                                              "ip": "192.0.2.10", "ziel": "192.0.2.10:445",
                                              "pruefung": "smb", "schwere": "hoch",
                                              "stand": "2026-12-13T01:00:00",
                                              "text": "SMB kann keine Signierung.",
                                              "gemessen": {"signierung": "keine"}}]}))
-            reaktion.speichern(daten, ablage)
+            reaction.speichern(daten, ablage)
             kennung = daten["vorschlaege"][0]["id"]
 
             koerper = json.dumps({"id": kennung, "entscheidung": "freigegeben",
@@ -99,7 +99,7 @@ def test_entscheiden_schreibt_fest_und_meldet_klar():
             fehler_local += pruefe(ergebnis.get("status") == "success", "Antwort meldet Erfolg")
             fehler_local += pruefe("nichts" in ergebnis.get("hinweis", "").lower(),
                                    f"Antwort sagt, dass nichts ausgefuehrt wurde ({ergebnis.get('hinweis')})")
-            gespeichert = reaktion.laden(ablage)
+            gespeichert = reaction.laden(ablage)
             fehler_local += pruefe(gespeichert["vorschlaege"][0]["zustand"] == "freigegeben",
                                    "Zustand liegt in der Ablage")
             fehler_local += pruefe(gespeichert["entscheidungen"][-1]["begruendung"] == "aber vorher sichern",
@@ -113,8 +113,8 @@ def test_entscheiden_schreibt_fest_und_meldet_klar():
 def test_unbekannte_kennung_und_falscher_zustand():
     fehler = 0
     with tempfile.TemporaryDirectory() as tmp:
-        ablage = os.path.join(tmp, "reaktion.json")
-        reaktion.speichern({"vorschlaege": [], "entscheidungen": []}, ablage)
+        ablage = os.path.join(tmp, "reaction.json")
+        reaction.speichern({"vorschlaege": [], "entscheidungen": []}, ablage)
 
         antwort = FakeHandler(json.dumps({"id": "gibtsnicht", "entscheidung": "freigegeben"}).encode())
         dienst(ablage).entscheide_reaktion(antwort)
@@ -137,14 +137,14 @@ def test_unbekannte_kennung_und_falscher_zustand():
 def test_lesen_liefert_die_sechs_felder():
     fehler = 0
     with tempfile.TemporaryDirectory() as tmp:
-        ablage = os.path.join(tmp, "reaktion.json")
-        daten = reaktion.einarbeiten({"vorschlaege": [], "entscheidungen": []},
-                                     reaktion.aus_pruefer({"befunde": [{
+        ablage = os.path.join(tmp, "reaction.json")
+        daten = reaction.einarbeiten({"vorschlaege": [], "entscheidungen": []},
+                                     reaction.aus_pruefer({"befunde": [{
                                          "ip": "192.0.2.11", "ziel": "192.0.2.11:445",
                                          "pruefung": "smb", "schwere": "hoch",
                                          "stand": "2026-12-13T01:00:00", "text": "x",
                                          "gemessen": {"signierung": "keine"}}]}))
-        reaktion.speichern(daten, ablage)
+        reaction.speichern(daten, ablage)
 
         antwort = FakeHandler()
         mit_ablage(ablage, lambda: dienst(ablage).serve_reaktion(antwort))
@@ -152,7 +152,7 @@ def test_lesen_liefert_die_sechs_felder():
         fehler += pruefe(antwort.code == 200, "HTTP 200 beim Lesen")
         fehler += pruefe(len(gelesen.get("vorschlaege") or []) == 1, "ein Vorschlag kommt an")
         v = gelesen["vorschlaege"][0]
-        for feld in reaktion.PFLICHTFELDER:
+        for feld in reaction.PFLICHTFELDER:
             fehler += pruefe(bool(v.get(feld)), f"Feld '{feld}' steht in der Antwort")
     return fehler
 
@@ -162,15 +162,15 @@ def test_verdrahtung():
     fehler = 0
     with open(os.path.join(WURZEL, "webapp.py"), encoding="utf-8") as datei:
         text = datei.read()
-    fehler += pruefe("/reaktion/entscheiden" in text, "POST-Route existiert")
-    fehler += pruefe("self.path == '/reaktion'" in text, "GET-Route existiert")
-    fehler += pruefe("reaktion.html" in text, "Seite wird ausgeliefert")
+    fehler += pruefe("/reaction/entscheiden" in text, "POST-Route existiert")
+    fehler += pruefe("self.path == '/reaction'" in text, "GET-Route existiert")
+    fehler += pruefe("reaction.html" in text, "Seite wird ausgeliefert")
     with open(os.path.join(WURZEL, "orchestrator.py"), encoding="utf-8") as datei:
         orch = datei.read()
-    fehler += pruefe("reaktion.einarbeiten(" in orch, "Orchestrator baut Vorschlaege nach dem Prueferlauf")
-    with open(os.path.join(WURZEL, "web", "reaktion.html"), encoding="utf-8") as datei:
+    fehler += pruefe("reaction.einarbeiten(" in orch, "Orchestrator baut Vorschlaege nach dem Prueferlauf")
+    with open(os.path.join(WURZEL, "web", "reaction.html"), encoding="utf-8") as datei:
         seite = datei.read()
-    fehler += pruefe("reaktion.js" in seite, "Seite laedt ihr Skript")
+    fehler += pruefe("reaction.js" in seite, "Seite laedt ihr Skript")
     return fehler
 
 

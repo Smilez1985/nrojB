@@ -8,7 +8,7 @@ from rich.console import Console
 from rich.progress import Progress, BarColumn, TextColumn, SpinnerColumn
 from queue import Queue
 from shared import SharedData
-from takt import Takt
+from cadence import Takt
 from logger import Logger
 
 # Configure the logger
@@ -112,12 +112,12 @@ class SQLConnector:
                 break
 
             adresse_ip, user, password, port = self.queue.get()
-            self.takt.versuch()
+            self.cadence.versuch()
             success, databases = self.sql_connect(adresse_ip, user, password)
             if success:
-                self.takt.erfolg()
+                self.cadence.erfolg()
             else:
-                self.takt.fehlschlag()
+                self.cadence.fehlschlag()
             
             if success:
                 with self.lock:
@@ -153,8 +153,8 @@ class SQLConnector:
             task_id = progress.add_task("[cyan]Bruteforcing SQL...", total=total_tasks)
 
             # Taktung: Fadenzahl, Pause je Versuch, Sperre nach Fehlschlaegen.
-            self.takt = Takt(getattr(self.shared_data, "config", {}) or {})
-            for _ in range(self.takt.threads):
+            self.cadence = Takt(getattr(self.shared_data, "config", {}) or {})
+            for _ in range(self.cadence.threads):
                 t = threading.Thread(target=self.worker, args=(progress, task_id, success_flag))
                 t.start()
                 threads.append(t)

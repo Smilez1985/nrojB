@@ -20,7 +20,7 @@ import tempfile
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, WURZEL)
 
-import pruefer  # noqa: E402
+import checker  # noqa: E402
 import report  # noqa: E402
 
 
@@ -50,8 +50,8 @@ class Zaehler:
                                    "rebind": {"private": "filtered",
                                               "loopback": "filtered",
                                               "linklocal": "filtered"}}
-        self.smb_antwort = smb or {"erreichbar": True, "signierung": "moeglich",
-                                   "dialekt": "3.0.2", "security_mode": 1}
+        self.smb_antwort = smb or {"reachable": True, "signing": "possible",
+                                   "dialect": "3.0.2", "security_mode": 1}
         self.web_antwort = web or {"host": "x", "port": 80, "erreichbar": True,
                                    "tls": None, "http": {"status": 200, "titel": "Test",
                                                          "anzeige": True,
@@ -79,10 +79,10 @@ class Zaehler:
 
 
 def mit_ersatz(zaehler):
-    pruefer.smbcheck.pruefe = zaehler.smb
-    pruefer.webcheck.pruefe = zaehler.web
-    pruefer.dnscheck.probe = zaehler.dns
-    pruefer.nsecheck.probe = zaehler.ssh
+    checker.smbcheck.probe = zaehler.smb
+    checker.webcheck.pruefe = zaehler.web
+    checker.dnscheck.probe = zaehler.dns
+    checker.nsecheck.probe = zaehler.ssh
 
 
 def test_ssh_wird_nach_den_algorithmen_gefragt():
@@ -90,7 +90,7 @@ def test_ssh_wird_nach_den_algorithmen_gefragt():
     fehler = 0
     zaehler = Zaehler()
     mit_ersatz(zaehler)
-    zeilen = pruefer.pruefe_host("192.0.2.40", ["22"])
+    zeilen = checker.pruefe_host("192.0.2.40", ["22"])
     fehler += pruefe([a[0] for a in zaehler.ssh_aufrufe] == ["192.0.2.40"],
                      f"22 wird geprueft (war: {zaehler.ssh_aufrufe})")
     fehler += pruefe(len(zeilen) == 1 and zeilen[0]["pruefung"] == "ssh"
@@ -106,7 +106,7 @@ def test_dns_wird_geprueft():
     fehler = 0
     zaehler = Zaehler()
     mit_ersatz(zaehler)
-    zeilen = pruefer.pruefe_host("192.0.2.30", ["53"])
+    zeilen = checker.pruefe_host("192.0.2.30", ["53"])
     fehler += pruefe([a[0] for a in zaehler.dns_aufrufe] == ["192.0.2.30"],
                      f"53 wird geprueft (war: {zaehler.dns_aufrufe})")
     fehler += pruefe(any(z["pruefung"] == "dns" and "DNSSEC" in z["text"] for z in zeilen),
@@ -116,7 +116,7 @@ def test_dns_wird_geprueft():
 
     zaehler = Zaehler()
     mit_ersatz(zaehler)
-    ergebnis = pruefer.sammle([{"IPs": "192.0.2.31", "Alive": "1", "Ports": "53"}],
+    ergebnis = checker.sammle([{"IPs": "192.0.2.31", "Alive": "1", "Ports": "53"}],
                               timeout=1)
     fehler += pruefe(ergebnis["hosts_geprueft"] == 1,
                      "sammle nimmt einen Host mit nur 53 auf")
@@ -130,12 +130,12 @@ def test_nur_wo_der_port_offen_ist():
     fehler = 0
     zaehler = Zaehler()
     mit_ersatz(zaehler)
-    zeilen = pruefer.pruefe_host("192.0.2.10", ["3306", "139"])
+    zeilen = checker.pruefe_host("192.0.2.10", ["3306", "139"])
     fehler += pruefe(zeilen == [], "Host ohne SMB/Web/DNS/SSH bekommt keine Pruefung")
     fehler += pruefe(not zaehler.smb_aufrufe and not zaehler.web_aufrufe,
                      "kein einziger Netzaufruf auf Verdacht")
 
-    zeilen = pruefer.pruefe_host("192.0.2.10", ["445"])
+    zeilen = checker.pruefe_host("192.0.2.10", ["445"])
     fehler += pruefe([a[1] for a in zaehler.smb_aufrufe] == [445], "445 wird geprueft")
     fehler += pruefe(len(zeilen) == 1 and zeilen[0]["pruefung"] == "smb",
                      "und liefert eine SMB-Zeile")
@@ -144,12 +144,12 @@ def test_nur_wo_der_port_offen_ist():
 
 def test_smb_ohne_signierung_ist_hoch():
     fehler = 0
-    zaehler = Zaehler(smb={"erreichbar": True, "signierung": "keine",
-                           "dialekt": "2.0.2", "security_mode": 0})
+    zaehler = Zaehler(smb={"reachable": True, "signing": "none",
+                           "dialect": "2.0.2", "security_mode": 0})
     mit_ersatz(zaehler)
-    zeilen = pruefer.pruefe_host("192.0.2.11", ["445"])
-    fehler += pruefe(zeilen[0]["schwere"] == "hoch",
-                     f"ohne Signierung = hoch (war: {zeilen[0]['schwere']})")
+    zeilen = checker.pruefe_host("192.0.2.11", ["445"])
+    fehler += pruefe(zeilen[0]["schwere"] == "high",
+                     f"without signing = high (was: {zeilen[0]['schwere']})")
     fehler += pruefe(zeilen[0]["gemessen"]["dialekt"] == "2.0.2",
                      "der gemessene Dialekt steht dabei")
     return fehler
@@ -160,7 +160,7 @@ def test_web_ohne_beanstandung_ist_trotzdem_eine_zeile():
     fehler = 0
     zaehler = Zaehler()
     mit_ersatz(zaehler)
-    zeilen = pruefer.pruefe_host("192.0.2.12", ["80"])
+    zeilen = checker.pruefe_host("192.0.2.12", ["80"])
     fehler += pruefe(len(zeilen) == 1 and zeilen[0]["schwere"] == "ok",
                      f"eine Zeile mit 'ok' (war: {zeilen})")
     fehler += pruefe("80" in str([a[1] for a in zaehler.web_aufrufe]), "Port 80 wurde angesehen")
@@ -173,7 +173,7 @@ def test_abgelaufenes_zertifikat_wird_gemeldet():
                            "tls": {"tage_bis_ablauf": -3, "selbstsigniert": False},
                            "http": {"status": 200, "titel": "T", "hinweise": []}})
     mit_ersatz(zaehler)
-    zeilen = pruefer.pruefe_host("192.0.2.13", ["443"])
+    zeilen = checker.pruefe_host("192.0.2.13", ["443"])
     fehler += pruefe(any("abgelaufen" in z["text"] for z in zeilen),
                      "abgelaufenes Zertifikat steht drin")
     fehler += pruefe(any(z["schwere"] == "hoch" for z in zeilen), "und ist hoch")
@@ -190,33 +190,33 @@ def test_sammle_ueberspringt_tote_hosts():
         {"IPs": "192.0.2.22", "Alive": "1", "Ports": "3306"},
         {"IPs": "", "Alive": "1", "Ports": "445"},
     ]
-    ergebnis = pruefer.sammle(rows, timeout=1)
+    ergebnis = checker.sammle(rows, timeout=1)
     fehler += pruefe([a[0] for a in zaehler.smb_aufrufe] == ["192.0.2.20"],
                      f"nur der lebende Host mit 445 (war: {zaehler.smb_aufrufe})")
     fehler += pruefe(ergebnis["hosts_geprueft"] == 1, "ein Host gezaehlt")
-    fehler += pruefe(set(ergebnis["zaehlung"]) == {"hoch", "hinweis", "ok"},
-                     "die Zaehlung fuehrt alle drei Stufen")
+    fehler += pruefe(set(ergebnis["zaehlung"]) == {"high", "notice", "ok"},
+                     "the count carries all three levels")
     return fehler
 
 
 def test_ablage_ist_atomar_und_altert():
     fehler = 0
     with tempfile.TemporaryDirectory() as tmp:
-        pfad = os.path.join(tmp, "pruefer.json")
+        pfad = os.path.join(tmp, "checker.json")
         daten = {"stand": "2026-12-05T04:00:00", "hosts_geprueft": 1,
                  "zaehlung": {"hoch": 0, "hinweis": 1, "ok": 0}, "befunde": []}
-        pruefer.schreiben(daten, pfad)
-        fehler += pruefe(pruefer.lesen(pfad)["hosts_geprueft"] == 1, "Rundlauf liest zurueck")
+        checker.schreiben(daten, pfad)
+        fehler += pruefe(checker.lesen(pfad)["hosts_geprueft"] == 1, "Rundlauf liest zurueck")
         fehler += pruefe(not os.path.exists(pfad + ".neu"), "keine Zwischendatei liegen geblieben")
-        fehler += pruefe(pruefer.lesen(pfad, hoechstens_s=1) is None, "alter Stand wird verworfen")
-        fehler += pruefe(pruefer.lesen(os.path.join(tmp, "gibtsnicht.json")) is None,
+        fehler += pruefe(checker.lesen(pfad, hoechstens_s=1) is None, "alter Stand wird verworfen")
+        fehler += pruefe(checker.lesen(os.path.join(tmp, "gibtsnicht.json")) is None,
                          "fehlende Datei ist None, keine Ausnahme")
     return fehler
 
 
 def test_bericht_hat_eine_eigene_sektion():
     fehler = 0
-    befunde = {"gruppen": [], "zaehlung": {}, "pruefer": {
+    befunde = {"gruppen": [], "zaehlung": {}, "checker": {
         "stand": "2026-12-05T04:00:00",
         "zaehlung": {"hoch": 1, "hinweis": 0, "ok": 0},
         "befunde": [{"ip": "192.0.2.30", "ziel": "192.0.2.30:445", "pruefung": "smb",
@@ -236,7 +236,7 @@ def test_verdrahtung():
     fehler += pruefe("def maybe_run_pruefer" in text, "der Orchestrator hat einen Pruefer-Takt")
     fehler += pruefe("self.maybe_run_pruefer(current_data)" in text, "und ruft ihn im Lauf auf")
     with open(os.path.join(WURZEL, "findings.py"), encoding="utf-8") as datei:
-        fehler += pruefe("pruefer" in datei.read(), "findings kennt den Pruefer-Stand")
+        fehler += pruefe("checker" in datei.read(), "findings kennt den Pruefer-Stand")
     return fehler
 
 

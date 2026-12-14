@@ -17,8 +17,8 @@ returning a dict and `findings(result)` returning a list of
 
 ## Open
 
-- `pruefer.py`, `smbcheck.py`, `webcheck.py`, `findings.py`, `report.py`,
-  `reaktion.py`, `portstand.py`, `parallel.py`, `takt.py`, `shared.py` - their
+- `checker.py`, `smbcheck.py`, `webcheck.py`, `findings.py`, `report.py`,
+  `reaction.py`, `portstate.py`, `parallel.py`, `cadence.py`, `shared.py` - their
   own German texts and the finding keys (`ziel`, `pruefung`, `schwere`,
   `gemessen`) still German.
 - Everything upstream brought: `actions/`, `display.py`, `orchestrator.py`,

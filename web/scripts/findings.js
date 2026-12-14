@@ -65,7 +65,7 @@ function gruppeZeichnen(gruppe) {
 
     // Ein Modell darf einen Satz begruenden - die Handlung steht schon fest.
     const ersteCve = gruppe.cves.length ? gruppe.cves[0].cve : '';
-    const knopf = `<button class="erklaeren" data-ip="${esc(gruppe.ip)}"
+    const knopf = `<button class="explain" data-ip="${esc(gruppe.ip)}"
         data-produkt="${esc(gruppe.produkt)}" data-cve="${esc(ersteCve)}"
         style="margin-top:6px;background:#222;color:#ddd;border:1px solid #444;
         font-family:monospace;font-size:11px;padding:2px 8px;cursor:pointer;">Begründung holen</button>
@@ -140,7 +140,7 @@ function listeZeichnen() {
 const SCHWERE = {hoch: 'hoch', hinweis: 'Hinweis', ok: 'ohne Beanstandung'};
 
 function prueferZeichnen(filter) {
-    const behaelter = document.getElementById('pruefer-liste');
+    const behaelter = document.getElementById('checker-liste');
     if (!behaelter) return;
     const zeilen = ((prueferStand || {}).befunde || []).filter(b => {
         if (!filter) return true;
@@ -172,7 +172,7 @@ async function laden() {
         const antwort = await fetch('/findings', {cache: 'no-store'});
         const daten = await antwort.json();
         alleGruppen = daten.gruppen || [];
-        prueferStand = daten.pruefer || null;
+        prueferStand = daten.checker || null;
         kopfZeichnen(daten);
         listeZeichnen();
         if (!daten.stand) {
@@ -200,12 +200,12 @@ async function abgleichen() {
     // Warten, bis die Auswertung einen neuen Stand traegt.
     const alt = (document.getElementById('befund-kopf').textContent || '');
     let versuche = 0;
-    const takt = setInterval(async () => {
+    const cadence = setInterval(async () => {
         versuche += 1;
         await laden();
         const neu = (document.getElementById('befund-kopf').textContent || '');
         if (neu !== alt || versuche > 24) {
-            clearInterval(takt);
+            clearInterval(cadence);
             knopf.disabled = false;
             status.textContent = neu !== alt ? 'Fertig.' : 'Noch keine Änderung.';
         }
@@ -213,7 +213,7 @@ async function abgleichen() {
 }
 
 async function begruenden(ereignis) {
-    const knopf = ereignis.target.closest('button.erklaeren');
+    const knopf = ereignis.target.closest('button.explain');
     if (!knopf) return;
     const feld = knopf.parentElement.querySelector('.erklaerung');
     knopf.disabled = true;

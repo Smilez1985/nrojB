@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""reaktion.py - Vorschläge ansehen und entscheiden. Ausgeführt wird nichts.
+"""reaction.py - Vorschläge ansehen und entscheiden. Ausgeführt wird nichts.
 
 Aufruf auf dem Gerät (im venv des Dienstes):
-    venv/bin/python tools/reaktion.py            # offene Vorschläge
-    venv/bin/python tools/reaktion.py --alle     # auch entschiedene
-    venv/bin/python tools/reaktion.py --neu      # Vorschläge aus dem letzten Prüferlauf bauen
-    venv/bin/python tools/reaktion.py --frei  <id> [--grund "…"]
-    venv/bin/python tools/reaktion.py --ab    <id> [--grund "…"]
-    venv/bin/python tools/reaktion.py --frage <id> [--grund "…"]
+    venv/bin/python tools/reaction.py            # offene Vorschläge
+    venv/bin/python tools/reaction.py --alle     # auch entschiedene
+    venv/bin/python tools/reaction.py --neu      # Vorschläge aus dem letzten Prüferlauf bauen
+    venv/bin/python tools/reaction.py --frei  <id> [--grund "…"]
+    venv/bin/python tools/reaction.py --ab    <id> [--grund "…"]
+    venv/bin/python tools/reaction.py --frage <id> [--grund "…"]
 
 Eine Freigabe schreibt nur die Entscheidung fest. Es gibt in diesem Zweig
 keinen Code, der etwas ausführt (Design §10b).
@@ -21,13 +21,13 @@ import sys
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, WURZEL)
 
-import reaktion  # noqa: E402
+import reaction  # noqa: E402
 
 
 def pruefer_stand():
     try:
-        import pruefer
-        return pruefer.lesen()
+        import checker
+        return checker.lesen()
     except Exception:
         return None
 
@@ -58,24 +58,24 @@ def main(argv=None):
     args = wahl.parse_args(argv)
 
     if args.neu:
-        daten = reaktion.sammle(pruefer_stand())
-        reaktion.speichern(daten)
+        daten = reaction.sammle(pruefer_stand())
+        reaction.speichern(daten)
         print(f"Aus dem Prüferstand {daten.get('stand')}: "
               f"{len(daten.get('vorschlaege') or [])} offene Vorschläge.")
         return 0
 
-    daten = reaktion.laden()
+    daten = reaction.laden()
 
     if args.frei or args.ab or args.frage:
         kennung = args.frei or args.ab or args.frage
         entscheidung = ("freigegeben" if args.frei else
                         "abgelehnt" if args.ab else "rueckfrage")
         try:
-            vorschlag = reaktion.entscheiden(daten, kennung, entscheidung, args.grund)
+            vorschlag = reaction.entscheiden(daten, kennung, entscheidung, args.grund)
         except KeyError as fehler:
             print(fehler, file=sys.stderr)
             return 1
-        reaktion.speichern(daten)
+        reaction.speichern(daten)
         print(f"[{vorschlag['id']}] {vorschlag.get('ziel')} -> {entscheidung}"
               + (f" ({args.grund})" if args.grund else ""))
         print("Festgehalten. Ausgeführt wurde nichts - dafür gibt es (noch) keinen Weg.")

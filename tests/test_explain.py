@@ -13,7 +13,7 @@ import sys
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, WURZEL)
 
-import erklaeren  # noqa: E402
+import explain  # noqa: E402
 
 
 def pruefe(bedingung, text):
@@ -54,17 +54,17 @@ def antwort_anthropic(text):
 def test_aus_ist_aus():
     print("Ohne Freigabe wird nicht gefragt")
     gerufen = []
-    text = erklaeren.erklaere(BEFUND, {}, UMGEBUNG, senden=lambda *a: gerufen.append(a) or "x")
+    text = explain.erklaere(BEFUND, {}, UMGEBUNG, senden=lambda *a: gerufen.append(a) or "x")
     fehler = pruefe(text is None, "keine Erklaerung")
     fehler += pruefe(not gerufen, "kein Aufruf nach draussen")
-    geht, grund = erklaeren.bereit({}, UMGEBUNG)
+    geht, grund = explain.bereit({}, UMGEBUNG)
     fehler += pruefe(not geht and "aus" in grund, f"Grund genannt: {grund}")
     return fehler
 
 
 def test_ohne_schluessel():
     print("Ohne Schluessel wird nicht gefragt")
-    geht, grund = erklaeren.bereit(AN, umgebung={})
+    geht, grund = explain.bereit(AN, umgebung={})
     return pruefe(not geht and "TEST_KEY" in grund, f"Grund nennt die Variable: {grund}")
 
 
@@ -76,7 +76,7 @@ def test_openai_form():
         gesehen.update(url=url, headers=headers, body=body, timeout=timeout)
         return antwort_openai("Samba 4 ist zu alt fuer diesen Fehler; ein Update schliesst ihn.")
 
-    text = erklaeren.erklaere(BEFUND, AN, UMGEBUNG, senden=senden)
+    text = explain.erklaere(BEFUND, AN, UMGEBUNG, senden=senden)
     fehler = 0
     fehler += pruefe(gesehen["url"] == "http://192.0.2.10:11434/v1/chat/completions",
                      f"Adresse {gesehen['url']}")
@@ -98,7 +98,7 @@ def test_anthropic_form():
         return antwort_anthropic("Der Share ist angreifbar, solange smbd alt ist.")
 
     konf = dict(AN, ai_stil="anthropic")
-    text = erklaeren.erklaere(BEFUND, konf, UMGEBUNG, senden=senden)
+    text = explain.erklaere(BEFUND, konf, UMGEBUNG, senden=senden)
     fehler = 0
     fehler += pruefe(gesehen["url"].endswith("/messages"), f"Adresse {gesehen['url']}")
     fehler += pruefe(gesehen["headers"].get("x-api-key") == "geheim-123", "x-api-key gesetzt")
@@ -115,7 +115,7 @@ def test_handlungsfreiheit():
     def senden(*_a):
         return antwort_openai(boese)
 
-    text = erklaeren.erklaere(BEFUND, AN, UMGEBUNG, senden=senden)
+    text = explain.erklaere(BEFUND, AN, UMGEBUNG, senden=senden)
     fehler = 0
     fehler += pruefe(BEFUND["handlung"].startswith("SMBv1 abschalten"),
                      "die festgelegte Handlung bleibt unveraendert")
@@ -131,20 +131,20 @@ def test_fehler_und_form():
     def kaputt(*_a):
         raise URLError("kein Netz")
 
-    fehler = pruefe(erklaeren.erklaere(BEFUND, AN, UMGEBUNG, senden=kaputt) is None,
+    fehler = pruefe(explain.erklaere(BEFUND, AN, UMGEBUNG, senden=kaputt) is None,
                     "Netzfehler ergibt None, keine Ausnahme")
 
     lang = "a" * 500
-    text = erklaeren.erklaere(BEFUND, AN, UMGEBUNG, senden=lambda *a: antwort_openai(lang))
-    fehler += pruefe(text is not None and len(text) <= erklaeren.MAX_LAENGE,
+    text = explain.erklaere(BEFUND, AN, UMGEBUNG, senden=lambda *a: antwort_openai(lang))
+    fehler += pruefe(text is not None and len(text) <= explain.MAX_LAENGE,
                      f"zu lange Antwort gekuerzt ({len(text) if text else 0} Zeichen)")
 
     mehrzeilig = "Erste Zeile.\n\nZweite Zeile."
-    text = erklaeren.erklaere(BEFUND, AN, UMGEBUNG,
+    text = explain.erklaere(BEFUND, AN, UMGEBUNG,
                               senden=lambda *a: antwort_openai(mehrzeilig))
     fehler += pruefe("\n" not in text, "auf eine Zeile gebracht")
 
-    text = erklaeren.erklaere(BEFUND, AN, UMGEBUNG, senden=lambda *a: "kein JSON")
+    text = explain.erklaere(BEFUND, AN, UMGEBUNG, senden=lambda *a: "kein JSON")
     fehler += pruefe(text is None, "unbrauchbare Antwort ergibt None")
     return fehler
 
@@ -161,7 +161,7 @@ def test_unbrauchbare_konfiguration():
         (dict(AN, ai_modell=""), "Modell"),
         (dict(AN, ai_stil="gemini"), "Stil"),
     ):
-        geht, grund = erklaeren.bereit(konf, UMGEBUNG)
+        geht, grund = explain.bereit(konf, UMGEBUNG)
         fehler += pruefe(not geht and erwartet.lower() in grund.lower(), f"{erwartet}: {grund}")
     return fehler
 
@@ -198,7 +198,7 @@ def test_echter_http_weg():
     faden.start()
     try:
         konf = dict(AN, ai_basis=f"http://127.0.0.1:{port}/v1")
-        text = erklaeren.erklaere(BEFUND, konf, UMGEBUNG)
+        text = explain.erklaere(BEFUND, konf, UMGEBUNG)
     finally:
         server.shutdown()
 
@@ -218,13 +218,13 @@ def test_ollama_stand():
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as datei:
         json.dump({"basis": "http://192.0.2.44:11434/v1", "modell": "qwen2.5:7b"}, datei)
         pfad = datei.name
-    alt = erklaeren.STAND
-    erklaeren.STAND = pfad
+    alt = explain.STAND
+    explain.STAND = pfad
     try:
         konf = dict(AN, ai_basis="", ai_modell="")
-        geht, grund = erklaeren.bereit(konf, umgebung={})
+        geht, grund = explain.bereit(konf, umgebung={})
     finally:
-        erklaeren.STAND = alt
+        explain.STAND = alt
         import os
         os.unlink(pfad)
     fehler = pruefe(geht, f"bereit ueber den Fund: {grund}")
@@ -234,12 +234,12 @@ def test_ollama_stand():
 
 def test_drossel():
     print("Stundengrenze greift")
-    erklaeren._aufrufe.clear()
-    treffer = [erklaeren._drossel() for _ in range(erklaeren.STUNDE_MAX + 3)]
-    fehler = pruefe(treffer[:erklaeren.STUNDE_MAX] == [True] * erklaeren.STUNDE_MAX,
+    explain._aufrufe.clear()
+    treffer = [explain._drossel() for _ in range(explain.STUNDE_MAX + 3)]
+    fehler = pruefe(treffer[:explain.STUNDE_MAX] == [True] * explain.STUNDE_MAX,
                     "die ersten sind erlaubt")
-    fehler += pruefe(not any(treffer[erklaeren.STUNDE_MAX:]), "danach gesperrt")
-    erklaeren._aufrufe.clear()
+    fehler += pruefe(not any(treffer[explain.STUNDE_MAX:]), "danach gesperrt")
+    explain._aufrufe.clear()
     return fehler
 
 

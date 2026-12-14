@@ -131,16 +131,16 @@ def sammeln(verzeichnis=None, katalog=None, netz=False, cache=None):
         # Prüfungen ohne CVE (SMB-Signierung, Web-Oberflächen). Sie stehen
         # getrennt von den CVE-Gruppen, weil sie eine andere Art Aussage sind:
         # eine Eigenschaft des Dienstes, kein Eintrag in einer Datenbank.
-        "pruefer": _pruefer_stand(),
+        "checker": _pruefer_stand(),
         "hinweis": ("Einordnung ohne Netz: Versionsbereiche stammen aus dem "
                     "zuletzt geholten NVD-Index."),
     }
 
 def _pruefer_stand():
-    """Letzter Lauf von pruefer.py, so wie er auf der Platte liegt."""
+    """Letzter Lauf von checker.py, so wie er auf der Platte liegt."""
     try:
-        import pruefer
-        return pruefer.lesen()
+        import checker
+        return checker.lesen()
     except Exception:
         return None
 

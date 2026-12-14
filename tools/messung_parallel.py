@@ -70,14 +70,14 @@ def speicher_je_job(anzahl):
     return (nachher - vorher) / anzahl, nachher - vorher
 
 
-def durchsatz(anzahl_jobs, dauer=10.0, faeden_je_job=4, takt=0.25):
+def durchsatz(anzahl_jobs, dauer=10.0, faeden_je_job=4, cadence=0.25):
     """Simuliert `anzahl_jobs` Host-Jobs mit je 4 Fäden und Takt."""
     zaehler = []
     ende = []
 
     def faden(sammel):
         while time.monotonic() < ende[0]:
-            time.sleep(takt)
+            time.sleep(cadence)
             sammel.append(1)
 
     def job():

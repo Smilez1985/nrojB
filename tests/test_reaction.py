@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, WURZEL)
 
-import reaktion  # noqa: E402
+import reaction  # noqa: E402
 
 
 def pruefe(bedingung, text):
@@ -33,10 +33,10 @@ def smb_befund(schwere="hoch", signierung="keine", ziel="192.0.2.10:445"):
 def test_sechs_pflichtfelder():
     fehler = 0
     jetzt = datetime(2026, 12, 12, 22, 0)
-    vorschlaege = reaktion.aus_pruefer({"befunde": [smb_befund()]}, jetzt)
+    vorschlaege = reaction.aus_pruefer({"befunde": [smb_befund()]}, jetzt)
     fehler += pruefe(len(vorschlaege) == 1, f"ein Vorschlag (war: {len(vorschlaege)})")
     v = vorschlaege[0]
-    for feld in reaktion.PFLICHTFELDER:
+    for feld in reaction.PFLICHTFELDER:
         fehler += pruefe(bool(v.get(feld)), f"Feld '{feld}' ist gefuellt")
     fehler += pruefe(v["ziel"] == "192.0.2.10:445", "Ziel nennt Host und Dienst")
     fehler += pruefe("server signing = mandatory" in v["was"],
@@ -53,10 +53,10 @@ def test_nur_schwere_hoch_wird_vorschlag():
     fehler = 0
     jetzt = datetime(2026, 12, 12, 22, 0)
     hinweis = dict(smb_befund(), schwere="hinweis", pruefung="web")
-    fehler += pruefe(reaktion.aus_pruefer({"befunde": [hinweis]}, jetzt) == [],
+    fehler += pruefe(reaction.aus_pruefer({"befunde": [hinweis]}, jetzt) == [],
                      "Hinweis ergibt keinen Vorschlag")
     moeglich = smb_befund(signierung="moeglich")
-    fehler += pruefe(reaktion.aus_pruefer({"befunde": [moeglich]}, jetzt) == [],
+    fehler += pruefe(reaction.aus_pruefer({"befunde": [moeglich]}, jetzt) == [],
                      "'Signierung moeglich' ergibt keinen Vorschlag (kein Eingriff)")
     return fehler
 
@@ -65,7 +65,7 @@ def test_ohne_felder_kein_vorschlag():
     fehler = 0
     jetzt = datetime(2026, 12, 12, 22, 0)
     unvollstaendig = {"ziel": "h:1", "was": "etwas", "warum": "weil"}
-    fehler += pruefe(reaktion._vorschlag("h:1", "x", unvollstaendig, jetzt) is None,
+    fehler += pruefe(reaction._vorschlag("h:1", "x", unvollstaendig, jetzt) is None,
                      "fehlende Felder ergeben keinen Vorschlag")
     return fehler
 
@@ -73,9 +73,9 @@ def test_ohne_felder_kein_vorschlag():
 def test_ein_offener_vorschlag_je_problem():
     fehler = 0
     jetzt = datetime(2026, 12, 12, 22, 0)
-    daten = reaktion.einarbeiten({"vorschlaege": [], "entscheidungen": []},
-                                 reaktion.aus_pruefer({"befunde": [smb_befund()]}, jetzt), jetzt)
-    nochmal = reaktion.einarbeiten(daten, reaktion.aus_pruefer({"befunde": [smb_befund()]}, jetzt), jetzt)
+    daten = reaction.einarbeiten({"vorschlaege": [], "entscheidungen": []},
+                                 reaction.aus_pruefer({"befunde": [smb_befund()]}, jetzt), jetzt)
+    nochmal = reaction.einarbeiten(daten, reaction.aus_pruefer({"befunde": [smb_befund()]}, jetzt), jetzt)
     fehler += pruefe(len(nochmal["vorschlaege"]) == 1, "derselbe Vorschlag kommt nicht doppelt")
     return fehler
 
@@ -83,20 +83,20 @@ def test_ein_offener_vorschlag_je_problem():
 def test_sperre_nach_ablehnung():
     fehler = 0
     jetzt = datetime(2026, 12, 12, 22, 0)
-    daten = reaktion.einarbeiten({"vorschlaege": [], "entscheidungen": []},
-                                 reaktion.aus_pruefer({"befunde": [smb_befund()]}, jetzt), jetzt)
+    daten = reaction.einarbeiten({"vorschlaege": [], "entscheidungen": []},
+                                 reaction.aus_pruefer({"befunde": [smb_befund()]}, jetzt), jetzt)
     kennung = daten["vorschlaege"][0]["id"]
-    reaktion.entscheiden(daten, kennung, "abgelehnt", "nicht jetzt", jetzt=jetzt)
+    reaction.entscheiden(daten, kennung, "abgelehnt", "nicht jetzt", jetzt=jetzt)
 
     # einen Tag spaeter: derselbe Vorschlag darf nicht wiederkommen
     spaeter = jetzt + timedelta(days=1)
-    neu = reaktion.aus_pruefer({"befunde": [smb_befund()]}, spaeter)
-    daten2 = reaktion.einarbeiten(daten, neu, spaeter)
+    neu = reaction.aus_pruefer({"befunde": [smb_befund()]}, spaeter)
+    daten2 = reaction.einarbeiten(daten, neu, spaeter)
     fehler += pruefe(daten2["vorschlaege"] == [], "nach Ablehnung gilt Sperrzeit")
 
     # nach Ablauf der Sperre darf er wieder kommen
-    viel_spaeter = jetzt + timedelta(days=reaktion.SPERRE_NACH_ABLEHNUNG_TAGE + 1)
-    daten3 = reaktion.einarbeiten(daten, reaktion.aus_pruefer({"befunde": [smb_befund()]}, viel_spaeter), viel_spaeter)
+    viel_spaeter = jetzt + timedelta(days=reaction.SPERRE_NACH_ABLEHNUNG_TAGE + 1)
+    daten3 = reaction.einarbeiten(daten, reaction.aus_pruefer({"befunde": [smb_befund()]}, viel_spaeter), viel_spaeter)
     fehler += pruefe(len(daten3["vorschlaege"]) == 1, "nach der Sperre darf er wieder kommen")
     return fehler
 
@@ -104,10 +104,10 @@ def test_sperre_nach_ablehnung():
 def test_verfall_ist_keine_zustimmung():
     fehler = 0
     jetzt = datetime(2026, 12, 12, 22, 0)
-    daten = reaktion.einarbeiten({"vorschlaege": [], "entscheidungen": []},
-                                 reaktion.aus_pruefer({"befunde": [smb_befund()]}, jetzt), jetzt)
-    spaeter = jetzt + timedelta(days=reaktion.GUELTIG_TAGE + 1)
-    daten2 = reaktion.einarbeiten(daten, [], spaeter)
+    daten = reaction.einarbeiten({"vorschlaege": [], "entscheidungen": []},
+                                 reaction.aus_pruefer({"befunde": [smb_befund()]}, jetzt), jetzt)
+    spaeter = jetzt + timedelta(days=reaction.GUELTIG_TAGE + 1)
+    daten2 = reaction.einarbeiten(daten, [], spaeter)
     fehler += pruefe(daten2["vorschlaege"] == [],
                      "unbeantworteter Vorschlag verfaellt, statt zu gelten")
     return fehler
@@ -116,10 +116,10 @@ def test_verfall_ist_keine_zustimmung():
 def test_entscheidungen_werden_festgehalten():
     fehler = 0
     jetzt = datetime(2026, 12, 12, 22, 0)
-    daten = reaktion.einarbeiten({"vorschlaege": [], "entscheidungen": []},
-                                 reaktion.aus_pruefer({"befunde": [smb_befund()]}, jetzt), jetzt)
+    daten = reaction.einarbeiten({"vorschlaege": [], "entscheidungen": []},
+                                 reaction.aus_pruefer({"befunde": [smb_befund()]}, jetzt), jetzt)
     kennung = daten["vorschlaege"][0]["id"]
-    reaktion.entscheiden(daten, kennung, "freigegeben", "mach es, aber sichern", jetzt=jetzt)
+    reaction.entscheiden(daten, kennung, "freigegeben", "mach es, aber sichern", jetzt=jetzt)
     fehler += pruefe(daten["vorschlaege"][0]["zustand"] == "freigegeben", "Zustand ist freigegeben")
     eintrag = daten["entscheidungen"][-1]
     fehler += pruefe(eintrag["entscheidung"] == "freigegeben", "Entscheidung liegt im Protokoll")
@@ -128,13 +128,13 @@ def test_entscheidungen_werden_festgehalten():
 
     for falsch in ("erledigt", "ausgefuehrt", "ja"):
         try:
-            reaktion.entscheiden(daten, kennung, falsch)
+            reaction.entscheiden(daten, kennung, falsch)
             fehler += pruefe(False, f"'{falsch}' haette abgelehnt werden muessen")
         except ValueError:
             fehler += pruefe(True, f"'{falsch}' ist keine erlaubte Entscheidung")
 
     try:
-        reaktion.entscheiden(daten, "gibtsnicht", "freigegeben")
+        reaction.entscheiden(daten, "gibtsnicht", "freigegeben")
         fehler += pruefe(False, "unbekannte Kennung haette scheitern muessen")
     except KeyError:
         fehler += pruefe(True, "unbekannte Kennung scheitert")
@@ -144,10 +144,10 @@ def test_entscheidungen_werden_festgehalten():
 def test_kein_ausfuehrungspfad():
     """Die Kernregel: dieses Modul darf nichts ausfuehren koennen."""
     fehler = 0
-    with open(os.path.join(WURZEL, "reaktion.py"), encoding="utf-8") as datei:
+    with open(os.path.join(WURZEL, "reaction.py"), encoding="utf-8") as datei:
         quelle = datei.read()
     for verboten in ("subprocess", "os.system", "os.exec", "popen", "socket"):
-        fehler += pruefe(verboten not in quelle, f"kein '{verboten}' in reaktion.py")
+        fehler += pruefe(verboten not in quelle, f"kein '{verboten}' in reaction.py")
     fehler += pruefe("ausfuehren(" not in quelle, "keine Ausfuehrungsfunktion")
     return fehler
 
@@ -155,14 +155,14 @@ def test_kein_ausfuehrungspfad():
 def test_ablage_rundlauf():
     fehler = 0
     with tempfile.TemporaryDirectory() as tmp:
-        pfad = os.path.join(tmp, "reaktion.json")
-        daten = reaktion.einarbeiten({"vorschlaege": [], "entscheidungen": []},
-                                     reaktion.aus_pruefer({"befunde": [smb_befund()]}), datetime(2026, 12, 12, 22, 0))
-        reaktion.speichern(daten, pfad)
-        gelesen = reaktion.laden(pfad)
+        pfad = os.path.join(tmp, "reaction.json")
+        daten = reaction.einarbeiten({"vorschlaege": [], "entscheidungen": []},
+                                     reaction.aus_pruefer({"befunde": [smb_befund()]}), datetime(2026, 12, 12, 22, 0))
+        reaction.speichern(daten, pfad)
+        gelesen = reaction.laden(pfad)
         fehler += pruefe(len(gelesen["vorschlaege"]) == 1, "Rundlauf ueber die Datei")
         fehler += pruefe(not os.path.exists(pfad + ".neu"), "keine Zwischendatei liegen geblieben")
-        fehler += pruefe(reaktion.laden(os.path.join(tmp, "gibtsnicht.json"))["vorschlaege"] == [],
+        fehler += pruefe(reaction.laden(os.path.join(tmp, "gibtsnicht.json"))["vorschlaege"] == [],
                          "fehlende Datei ergibt leeren Bestand")
     return fehler
 

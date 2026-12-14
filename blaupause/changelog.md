@@ -113,7 +113,7 @@ Untagged until it has run on real hardware.
   missing action attributes, row dicts as pool keys, and a crashing host taking
   the run down. Counter-proof done: each of the first two turns the test red.
 
-- Optional AI layer, off by default: `erklaeren.py` asks a model for one sentence
+- Optional AI layer, off by default: `explain.py` asks a model for one sentence
   about a finding. Two code paths only - OpenAI-compatible (`/chat/completions`)
   and Anthropic-compatible (`/messages`) - covering OpenAI, DeepSeek, OpenRouter,
   LM Studio and any Ollama in the network. The action still comes from

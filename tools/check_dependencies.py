@@ -1,4 +1,4 @@
-"""pruefe_abhaengigkeiten.py - Stimmt requirements.txt mit dem Laufenden?
+"""check_dependencies.py - Stimmt requirements.txt mit dem Laufenden?
 
 Der Befund vom 12.12.2026: In `requirements.txt` stand `Pillow==9.4.0` (Stand
 November 2022), auf dem Gerät lief `Pillow 13.0.0`. Fast jede Zeile war
@@ -13,8 +13,8 @@ Es prüft **nicht**, ob die Versionen gut sind - nur, ob die Datei die Wahrheit
 sagt.
 
 Aufruf (auf dem Gerät, im venv des Dienstes):
-    venv/bin/python tools/pruefe_abhaengigkeiten.py
-    venv/bin/python tools/pruefe_abhaengigkeiten.py --datei /pfad/requirements.txt
+    venv/bin/python tools/check_dependencies.py
+    venv/bin/python tools/check_dependencies.py --datei /pfad/requirements.txt
 
 Rückgabe: 0 = alles stimmt, 1 = Abweichung, 2 = Datei nicht lesbar.
 """

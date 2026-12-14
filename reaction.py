@@ -1,4 +1,4 @@
-"""reaktion.py - Aus Befunden werden Vorschläge. Ausgeführt wird hier nichts.
+"""reaction.py - Aus Befunden werden Vorschläge. Ausgeführt wird hier nichts.
 
 Der Heiler dieser Fork ist ein Vorschlagsgenerator, kein Automat (Design §10b):
 Jede Änderung wird zuerst vorgeschlagen, und der Vorschlag ist erst ausführbar,
@@ -24,7 +24,7 @@ import os
 from datetime import datetime, timedelta
 
 HIER = os.path.dirname(os.path.abspath(__file__))
-ABLAGE = os.path.join(HIER, "data", "state", "reaktion.json")
+ABLAGE = os.path.join(HIER, "data", "state", "reaction.json")
 
 #: So lange ist ein unbeantworteter Vorschlag gültig. Danach ist sein Beleg
 #: veraltet und Schweigen zählt nicht mehr als Zustimmung.
@@ -76,7 +76,7 @@ def aus_pruefer(pruefer_stand, jetzt=None):
         if befund.get("schwere") != "hoch":
             continue
         ziel = befund.get("ziel") or befund.get("ip") or "?"
-        problem = f"pruefer:{befund.get('pruefung')}"
+        problem = f"checker:{befund.get('pruefung')}"
         felder = felder_fuer(problem, ziel, befund)
         vorschlag = _vorschlag(ziel, problem, felder, jetzt)
         if vorschlag:
@@ -98,7 +98,7 @@ def felder_fuer(problem, ziel, befund):
     gibt es keinen Vorschlag. Lieber kein Vorschlag als ein geratener.
     """
     gemessen = (befund or {}).get("gemessen") or {}
-    if problem == "pruefer:smb":
+    if problem == "checker:smb":
         signierung = gemessen.get("signierung")
         if signierung != "keine":
             return None            # "moeglich" ist ein Hinweis, kein Eingriff

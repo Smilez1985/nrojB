@@ -21,7 +21,7 @@ import glob
 import logging
 import random
 import sys
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 from init_shared import shared_data
 try:
     import tips as tipps
@@ -387,7 +387,14 @@ class Display:
                     red_draw = ImageDraw.Draw(red_image)
                 mode_draw = red_draw if red_draw is not None else draw
                 draw.rectangle((0, 0, self.shared_data.width, self.shared_data.height), fill=255)
-                draw.text((int(37 * self.scale_factor_x), int(5 * self.scale_factor_y)), "BJORN", font=self.shared_data.font_viking, fill=0)
+                # The title is the ancestor's name, mirrored: the word reads
+                # "nrojb" and nothing else changes. Only the title is flipped -
+                # the counters and the status text below stay legible.
+                title = Image.new("1", (self.shared_data.width, int(28 * self.scale_factor_y)), 255)
+                ImageDraw.Draw(title).text(
+                    (int(37 * self.scale_factor_x), int(5 * self.scale_factor_y)),
+                    "BJORN", font=self.shared_data.font_viking, fill=0)
+                image.paste(ImageOps.mirror(title), (0, 0))
                 mode_draw.text((int(110 * self.scale_factor_x), int(170 * self.scale_factor_y)), self.manual_mode_txt, font=self.shared_data.font_arial14, fill=0)
                 
                 if self.shared_data.wifi_connected:

@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, WURZEL)
 
-import panelerkennung  # noqa: E402
+import paneldetect  # noqa: E402
 
 
 def pruefe(bedingung, text):
@@ -40,18 +40,18 @@ KANDIDATEN = [
 
 def test_klasse_aus_dauer():
     fehler = 0
-    fehler += pruefe(panelerkennung.klasse_aus_dauer(18.03) is True,
+    fehler += pruefe(paneldetect.klasse_aus_dauer(18.03) is True,
                      "18 s heisst dreifarbig")
-    fehler += pruefe(panelerkennung.klasse_aus_dauer(2.1) is False,
+    fehler += pruefe(paneldetect.klasse_aus_dauer(2.1) is False,
                      "2 s heisst einflaechig")
-    fehler += pruefe(panelerkennung.klasse_aus_dauer(None) is None,
+    fehler += pruefe(paneldetect.klasse_aus_dauer(None) is None,
                      "ohne Messung keine Aussage")
     return fehler
 
 
 def test_dreifarbig_ist_eindeutig():
     fehler = 0
-    treiber, quelle, grund = panelerkennung.waehle(KANDIDATEN, True, hinweis="epd2in13_V4")
+    treiber, quelle, grund = paneldetect.waehle(KANDIDATEN, True, hinweis="epd2in13_V4")
     fehler += pruefe(treiber == "epd2in13b_V4", f"der einzige dreifarbige wird gewaehlt (war: {treiber})")
     fehler += pruefe(quelle == "messung", f"Quelle ist die Messung, nicht die Konfig (war: {quelle})")
     return fehler
@@ -60,7 +60,7 @@ def test_dreifarbig_ist_eindeutig():
 def test_falscher_hinweis_wird_ignoriert():
     """Genau der Fall vom 05.12.2026: Config sagt einflaechig, Panel ist dreifarbig."""
     fehler = 0
-    treiber, _, _ = panelerkennung.waehle(KANDIDATEN, True, hinweis="epd2in13_V4")
+    treiber, _, _ = paneldetect.waehle(KANDIDATEN, True, hinweis="epd2in13_V4")
     fehler += pruefe(treiber == "epd2in13b_V4",
                      f"die Konfiguration ueberstimmt die Messung nicht (war: {treiber})")
     return fehler
@@ -68,12 +68,12 @@ def test_falscher_hinweis_wird_ignoriert():
 
 def test_einflaechig_bleibt_mehrdeutig_ohne_bestaetigung():
     fehler = 0
-    treiber, quelle, grund = panelerkennung.waehle(KANDIDATEN, False, hinweis=None)
+    treiber, quelle, grund = paneldetect.waehle(KANDIDATEN, False, hinweis=None)
     fehler += pruefe(treiber is None, "ohne Bestaetigung wird kein Treiber gewaehlt")
     fehler += pruefe(quelle == "unklar", "und das heisst unklar")
     fehler += pruefe("4 Treiber passen" in grund or "passen" in grund, f"Grund nennt die Mehrdeutigkeit ({grund[:60]})")
 
-    treiber, quelle, _ = panelerkennung.waehle(KANDIDATEN, False, hinweis="epd2in7")
+    treiber, quelle, _ = paneldetect.waehle(KANDIDATEN, False, hinweis="epd2in7")
     fehler += pruefe(treiber == "epd2in7" and quelle == "messung+hinweis",
                      "mit passendem Hinweis wird bestaetigt")
     return fehler
@@ -82,7 +82,7 @@ def test_einflaechig_bleibt_mehrdeutig_ohne_bestaetigung():
 def test_kein_kandidat_passt():
     fehler = 0
     ohne_drei = [k for k in KANDIDATEN if not k["dreifarbig"]]
-    treiber, quelle, grund = panelerkennung.waehle(ohne_drei, True, hinweis="epd2in13_V4")
+    treiber, quelle, grund = paneldetect.waehle(ohne_drei, True, hinweis="epd2in13_V4")
     fehler += pruefe(treiber is None and quelle == "unklar",
                      "dreifarbig gemessen, keiner passt: kein Treiber")
     fehler += pruefe("Kein Treiber" in grund, f"Grund sagt es ({grund[:60]})")
@@ -93,7 +93,7 @@ def test_erkennung_misst_und_merkt_sich():
     fehler = 0
     with tempfile.TemporaryDirectory() as tmp:
         ablage = os.path.join(tmp, "panel.json")
-        bericht = panelerkennung.erkenne(
+        bericht = paneldetect.erkenne(
             hinweis="epd2in13_V4", verzeichnis=tmp, messen=lambda: 18.03,
             ablage=ablage, jetzt=datetime(2026, 12, 5, 13, 0))
         # verzeichnis=tmp: keine Treiber dort -> Kandidatenliste leer
@@ -104,7 +104,7 @@ def test_erkennung_misst_und_merkt_sich():
     # Mit dem echten Baum: Kandidaten werden gefunden und der dreifarbige gewaehlt
     with tempfile.TemporaryDirectory() as tmp:
         ablage = os.path.join(tmp, "panel.json")
-        bericht = panelerkennung.erkenne(hinweis="epd2in13_V4", messen=lambda: 18.03,
+        bericht = paneldetect.erkenne(hinweis="epd2in13_V4", messen=lambda: 18.03,
                                         ablage=ablage, jetzt=datetime(2026, 12, 5, 13, 0),
                                         kandidatenliste=KANDIDATEN)
         fehler += pruefe(bericht["treiber"] == "epd2in13b_V4",
@@ -116,7 +116,7 @@ def test_erkennung_misst_und_merkt_sich():
 
         # Zweiter Lauf: aus der Ablage, ohne neue Messung
         aufrufe = []
-        bericht2 = panelerkennung.erkenne(
+        bericht2 = paneldetect.erkenne(
             hinweis=None, messen=lambda: aufrufe.append(1) or 2.0,
             ablage=ablage, jetzt=datetime(2026, 12, 5, 14, 0))
         fehler += pruefe(not aufrufe, "zweiter Lauf misst nicht erneut")
@@ -124,7 +124,7 @@ def test_erkennung_misst_und_merkt_sich():
 
         # Nach Ablauf der Haltbarkeit wird wieder gemessen
         aufrufe.clear()
-        panelerkennung.erkenne(hinweis=None, messen=lambda: aufrufe.append(1) or 18.0,
+        paneldetect.erkenne(hinweis=None, messen=lambda: aufrufe.append(1) or 18.0,
                                ablage=ablage,
                                jetzt=datetime(2026, 12, 5, 13, 0) + timedelta(days=31))
         fehler += pruefe(bool(aufrufe), "nach 30 Tagen wird neu gemessen")
@@ -136,14 +136,14 @@ def test_messung_scheitert_ohne_ausnahme():
     with tempfile.TemporaryDirectory() as tmp:
         def kaputt():
             raise OSError("SPI nicht da")
-        bericht = panelerkennung.erkenne(messen=kaputt,
+        bericht = paneldetect.erkenne(messen=kaputt,
                                         ablage=os.path.join(tmp, "p.json"))
         fehler += pruefe(bericht["treiber"] is None, "keine Ausnahme, kein Treiber")
         fehler += pruefe("Messung nicht moeglich" in bericht["grund"]
                          or "Messung nicht" in bericht["grund"],
                          f"Grund nennt die Messung ({bericht['grund'][:50]})")
 
-        bericht = panelerkennung.erkenne(messen=lambda: None,
+        bericht = paneldetect.erkenne(messen=lambda: None,
                                         ablage=os.path.join(tmp, "q.json"))
         fehler += pruefe("ohne Ergebnis" in bericht["grund"], "leere Messung wird benannt")
     return fehler
@@ -153,7 +153,7 @@ def test_verdrahtung():
     fehler = 0
     with open(os.path.join(WURZEL, "shared.py"), encoding="utf-8") as datei:
         text = datei.read()
-    fehler += pruefe("panelerkennung.erkenne(" in text, "shared.py erkennt vor dem Laden")
+    fehler += pruefe("paneldetect.erkenne(" in text, "shared.py erkennt vor dem Laden")
     fehler += pruefe("OhnePanel(" in text, "ohne Erkennung wird kein Treiber geladen")
     with open(os.path.join(WURZEL, "epd_helper.py"), encoding="utf-8") as datei:
         fehler += pruefe("class OhnePanel" in datei.read(), "OhnePanel existiert")

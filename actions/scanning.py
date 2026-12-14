@@ -18,7 +18,7 @@ from rich.text import Text
 from rich.progress import Progress
 from getmac import get_mac_address as gma
 from shared import SharedData, NETKB_FESTE_SPALTEN
-from portstand import ports_fortschreiben
+from portstate import ports_fortschreiben
 from logger import Logger
 import ipaddress
 import nmap

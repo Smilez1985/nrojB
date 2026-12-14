@@ -1,4 +1,4 @@
-"""erklaeren.py - Ein Modell darf einen Satz erklären. Entschieden wird nicht dort.
+"""explain.py - Ein Modell darf einen Satz erklären. Entschieden wird nicht dort.
 
 Grundsatz (Design, Abschnitt 9): Die Handlung kommt aus `advice.json`, nie aus
 einem Modell. Ein Modell kann erklären, warum diese Handlung zu diesem Befund

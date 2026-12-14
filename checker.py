@@ -1,10 +1,10 @@
-"""pruefer.py - Prüfungen, die keine CVE brauchen: SMB-Signierung, Web-Oberflächen.
+"""checker.py - Prüfungen, die keine CVE brauchen: SMB-Signierung, Web-Oberflächen.
 
 webcheck und smbcheck liefern je Ziel ein JSON, aber niemand hat sie
 regelmäßig über das Netz laufen lassen; sie standen als Werkzeug da und
 schwiegen. Diese Datei ist der Lauf: sie nimmt die Hosts aus der
 Wissensdatenbank, prüft nur, wo der Port offen ist, und legt das Ergebnis in
-`data/state/pruefer.json` ab. `findings` und der Bericht lesen von dort.
+`data/state/checker.json` ab. `findings` und der Bericht lesen von dort.
 
 Zwei Grundsätze, dieselben wie im Bericht:
 
@@ -27,7 +27,7 @@ import smbcheck
 import webcheck
 
 HIER = os.path.dirname(os.path.abspath(__file__))
-ABLAGE = os.path.join(HIER, "data", "state", "pruefer.json")
+ABLAGE = os.path.join(HIER, "data", "state", "checker.json")
 
 SMB_PORT = "445"
 # Namensdienste: der Port allein sagt nichts, die Antwort schon. Geprueft wird
@@ -94,13 +94,13 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
     offen = {str(p) for p in (ports or [])}
 
     if not nur_web and SMB_PORT in offen:
-        ergebnis = smbcheck.pruefe(ip, timeout=timeout)
-        befund = smbcheck.befund(ergebnis)
-        if befund:
-            zeilen.append({"ip": ip, "ziel": f"{ip}:{SMB_PORT}", "pruefung": "smb",
-                           "schwere": befund["schwere"], "text": befund["text"],
-                           "gemessen": {"dialekt": ergebnis.get("dialekt"),
-                                        "signierung": ergebnis.get("signierung"),
+        ergebnis = smbcheck.probe(ip, timeout=timeout)
+        for zeile in smbcheck.findings(ergebnis):
+            zeilen.append({"ip": ip, "ziel": f"{ip}:{SMB_PORT}",
+                           "pruefung": zeile["check"], "schwere": zeile["severity"],
+                           "text": zeile["text"],
+                           "gemessen": {"dialekt": ergebnis.get("dialect"),
+                                        "signierung": ergebnis.get("signing"),
                                         "security_mode": ergebnis.get("security_mode")}})
 
     if not nur_web and DNS_PORT in offen:
@@ -159,10 +159,10 @@ def sammle(rows, timeout=4):
                             "text": f"Prüfung abgebrochen: {str(fehler)[:80]}",
                             "gemessen": {}})
 
-    rang = {"hoch": 0, "hinweis": 1, "ok": 2}
+    rang = {"high": 0, "notice": 1, "ok": 2}
     befunde.sort(key=lambda b: (rang.get(b.get("schwere"), 3), b.get("ip") or ""))
     zaehlung = {stufe: sum(1 for b in befunde if b.get("schwere") == stufe)
-                for stufe in ("hoch", "hinweis", "ok")}
+                for stufe in ("high", "notice", "ok")}
     return {
         "stand": datetime.now().isoformat(timespec="seconds"),
         "dauer_s": round(time.time() - beginn, 1),
