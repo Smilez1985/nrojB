@@ -35,6 +35,7 @@ def _attrappe(name, **felder):
 
 
 _attrappe("nmap", PortScanner=object, PortScannerError=Exception)
+_attrappe("pandas")        # scanning.py zieht es herein, der Test braucht es nicht
 _attrappe("netifaces")
 _attrappe("getmac", get_mac_address=lambda *a, **k: None)
 
