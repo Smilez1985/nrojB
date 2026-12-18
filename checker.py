@@ -52,39 +52,41 @@ def _web_befunde(ergebnis, ip):
     zeilen = []
     http = ergebnis.get("http") or {}
     tls = ergebnis.get("tls") or {}
-    ziel = f"{ip}:{ergebnis.get('port')}"
-    titel = http.get("titel") or ""
+    target = f"{ip}:{ergebnis.get('port')}"
+    title = http.get("titel") or ""
 
     if not ergebnis.get("erreichbar"):
-        return [{"ip": ip, "ziel": ziel, "pruefung": "web", "schwere": "hinweis",
+        return [{"ip": ip, "target": target, "check": "web", "severity": "notice",
                  "text": f"Dienst antwortet nicht: {ergebnis.get('fehler') or 'ohne Angabe'}",
-                 "gemessen": {"titel": titel}}]
+                 "measured": {"title": title}}]
 
     for hinweis in http.get("hinweise") or []:
-        zeilen.append({"ip": ip, "ziel": ziel, "pruefung": "web",
-                       "schwere": hinweis.get("schwere") or "hinweis",
+        # webcheck still speaks German ("hinweis"); the finding says "notice".
+        severity = "notice" if hinweis.get("schwere") in (None, "hinweis") else hinweis.get("schwere")
+        zeilen.append({"ip": ip, "target": target, "check": "web",
+                       "severity": severity,
                        "text": hinweis.get("text") or "",
-                       "gemessen": {"feld": hinweis.get("feld"), "titel": titel}})
+                       "measured": {"field": hinweis.get("feld"), "title": title}})
 
     # Ein Zertifikat, das abgelaufen oder selbstsigniert ist, ist eine Aussage
     # ueber den Dienst - und der Browser des Nutzers meckert ohnehin.
     if tls.get("selbstsigniert"):
-        zeilen.append({"ip": ip, "ziel": ziel, "pruefung": "tls",
-                       "schwere": "hinweis",
+        zeilen.append({"ip": ip, "target": target, "check": "tls",
+                       "severity": "notice",
                        "text": "Zertifikat ist selbstsigniert - der Browser warnt bei jedem Aufruf.",
-                       "gemessen": {"titel": titel}})
+                       "measured": {"title": title}})
     tage = tls.get("tage_bis_ablauf")
     if isinstance(tage, int) and tage < 30:
-        zeilen.append({"ip": ip, "ziel": ziel, "pruefung": "tls",
-                       "schwere": "hinweis" if tage >= 0 else "hoch",
+        zeilen.append({"ip": ip, "target": target, "check": "tls",
+                       "severity": "notice" if tage >= 0 else "high",
                        "text": ("Zertifikat läuft in %d Tagen ab." % tage if tage >= 0
                                 else "Zertifikat ist seit %d Tagen abgelaufen." % abs(tage)),
-                       "gemessen": {"titel": titel, "inhaber": tls.get("inhaber")}})
+                       "measured": {"title": title, "subject": tls.get("inhaber")}})
 
     if not zeilen:
-        zeilen.append({"ip": ip, "ziel": ziel, "pruefung": "web", "schwere": "ok",
-                       "text": f"Web-Oberfläche '{titel}' ohne Beanstandung: Kopfzeilen vollständig.",
-                       "gemessen": {"titel": titel, "status": http.get("status")}})
+        zeilen.append({"ip": ip, "target": target, "check": "web", "severity": "ok",
+                       "text": f"Web-Oberfläche '{title}' ohne Beanstandung: Kopfzeilen vollständig.",
+                       "measured": {"title": title, "status": http.get("status")}})
     return zeilen
 
 
@@ -96,30 +98,30 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
     if not nur_web and SMB_PORT in offen:
         ergebnis = smbcheck.probe(ip, timeout=timeout)
         for zeile in smbcheck.findings(ergebnis):
-            zeilen.append({"ip": ip, "ziel": f"{ip}:{SMB_PORT}",
-                           "pruefung": zeile["check"], "schwere": zeile["severity"],
+            zeilen.append({"ip": ip, "target": f"{ip}:{SMB_PORT}",
+                           "check": zeile["check"], "severity": zeile["severity"],
                            "text": zeile["text"],
-                           "gemessen": {"dialekt": ergebnis.get("dialect"),
-                                        "signierung": ergebnis.get("signing"),
+                           "measured": {"dialect": ergebnis.get("dialect"),
+                                        "signing": ergebnis.get("signing"),
                                         "security_mode": ergebnis.get("security_mode")}})
 
     if not nur_web and DNS_PORT in offen:
         ergebnis = dnscheck.probe(ip, timeout=timeout)
         for zeile in dnscheck.findings(ergebnis):
-            zeilen.append({"ip": ip, "ziel": f"{ip}:{DNS_PORT}",
-                           "pruefung": zeile["check"], "schwere": zeile["severity"],
+            zeilen.append({"ip": ip, "target": f"{ip}:{DNS_PORT}",
+                           "check": zeile["check"], "severity": zeile["severity"],
                            "text": zeile["text"],
-                           "gemessen": {"rekursion": ergebnis.get("rekursion"),
+                           "measured": {"recursion": ergebnis.get("recursion"),
                                         "dnssec": ergebnis.get("dnssec"),
                                         "version": ergebnis.get("version")}})
 
     if not nur_web and SSH_PORT in offen:
         ergebnis = nsecheck.probe(ip, int(SSH_PORT), timeout=timeout * 20)
         for zeile in nsecheck.findings(ergebnis):
-            zeilen.append({"ip": ip, "ziel": f"{ip}:{SSH_PORT}",
-                           "pruefung": zeile["check"], "schwere": zeile["severity"],
+            zeilen.append({"ip": ip, "target": f"{ip}:{SSH_PORT}",
+                           "check": zeile["check"], "severity": zeile["severity"],
                            "text": zeile["text"],
-                           "gemessen": {"kex": (ergebnis.get("algos") or {}).get("kex_algorithms")}})
+                           "measured": {"kex": (ergebnis.get("algos") or {}).get("kex_algorithms")}})
 
     for port in WEB_PORTS:
         if port not in offen:
@@ -154,14 +156,14 @@ def sammle(rows, timeout=4):
         try:
             befunde.extend(pruefe_host(ip, ports, timeout=timeout))
         except Exception as fehler:      # noqa: BLE001 - nie den Lauf abbrechen
-            befunde.append({"ip": ip, "ziel": ip, "pruefung": "lauf",
-                            "schwere": "hinweis",
+            befunde.append({"ip": ip, "target": ip, "check": "run",
+                            "severity": "notice",
                             "text": f"Prüfung abgebrochen: {str(fehler)[:80]}",
-                            "gemessen": {}})
+                            "measured": {}})
 
     rang = {"high": 0, "notice": 1, "ok": 2}
-    befunde.sort(key=lambda b: (rang.get(b.get("schwere"), 3), b.get("ip") or ""))
-    zaehlung = {stufe: sum(1 for b in befunde if b.get("schwere") == stufe)
+    befunde.sort(key=lambda b: (rang.get(b.get("severity"), 3), b.get("ip") or ""))
+    zaehlung = {stufe: sum(1 for b in befunde if b.get("severity") == stufe)
                 for stufe in ("high", "notice", "ok")}
     return {
         "stand": datetime.now().isoformat(timespec="seconds"),

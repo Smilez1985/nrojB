@@ -81,11 +81,11 @@ def test_entscheiden_schreibt_fest_und_meldet_klar():
         def lauf():
             daten = reaction.einarbeiten({"vorschlaege": [], "entscheidungen": []},
                                          reaction.aus_pruefer({"befunde": [{
-                                             "ip": "192.0.2.10", "ziel": "192.0.2.10:445",
-                                             "pruefung": "smb", "schwere": "hoch",
+                                             "ip": "192.0.2.10", "target": "192.0.2.10:445",
+                                             "check": "smb", "severity": "high",
                                              "stand": "2026-12-13T01:00:00",
                                              "text": "SMB kann keine Signierung.",
-                                             "gemessen": {"signierung": "keine"}}]}))
+                                             "measured": {"signing": "none"}}]}))
             reaction.speichern(daten, ablage)
             kennung = daten["vorschlaege"][0]["id"]
 
@@ -140,10 +140,10 @@ def test_lesen_liefert_die_sechs_felder():
         ablage = os.path.join(tmp, "reaction.json")
         daten = reaction.einarbeiten({"vorschlaege": [], "entscheidungen": []},
                                      reaction.aus_pruefer({"befunde": [{
-                                         "ip": "192.0.2.11", "ziel": "192.0.2.11:445",
-                                         "pruefung": "smb", "schwere": "hoch",
+                                         "ip": "192.0.2.11", "target": "192.0.2.11:445",
+                                         "check": "smb", "severity": "high",
                                          "stand": "2026-12-13T01:00:00", "text": "x",
-                                         "gemessen": {"signierung": "keine"}}]}))
+                                         "measured": {"signing": "none"}}]}))
         reaction.speichern(daten, ablage)
 
         antwort = FakeHandler()

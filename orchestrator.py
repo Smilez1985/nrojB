@@ -381,8 +381,8 @@ class Orchestrator:
             ergebnis = checker.sammle(current_data)
             checker.schreiben(ergebnis)
             logger.info("Prüfer: %d Hosts, %d hoch, %d Hinweise, %d ohne Beanstandung"
-                        % (ergebnis["hosts_geprueft"], ergebnis["zaehlung"]["hoch"],
-                           ergebnis["zaehlung"]["hinweis"], ergebnis["zaehlung"]["ok"]))
+                        % (ergebnis["hosts_geprueft"], ergebnis["zaehlung"]["high"],
+                           ergebnis["zaehlung"]["notice"], ergebnis["zaehlung"]["ok"]))
             # Aus dem frischen Prüferstand Vorschläge bauen. Nur Vorschläge -
             # ausgeführt wird nichts, der Mensch entscheidet (Design 10b).
             try:

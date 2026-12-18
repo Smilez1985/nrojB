@@ -93,8 +93,8 @@ def test_ssh_wird_nach_den_algorithmen_gefragt():
     zeilen = checker.pruefe_host("192.0.2.40", ["22"])
     fehler += pruefe([a[0] for a in zaehler.ssh_aufrufe] == ["192.0.2.40"],
                      f"22 wird geprueft (war: {zaehler.ssh_aufrufe})")
-    fehler += pruefe(len(zeilen) == 1 and zeilen[0]["pruefung"] == "ssh"
-                     and zeilen[0]["schwere"] == "ok",
+    fehler += pruefe(len(zeilen) == 1 and zeilen[0]["check"] == "ssh"
+                     and zeilen[0]["severity"] == "ok",
                      "ein sauberer Dienst ergibt genau eine 'ok'-Zeile")
     fehler += pruefe(not zaehler.smb_aufrufe and not zaehler.web_aufrufe,
                      "kein SMB- und kein Web-Aufruf auf diesem Host")
@@ -109,7 +109,7 @@ def test_dns_wird_geprueft():
     zeilen = checker.pruefe_host("192.0.2.30", ["53"])
     fehler += pruefe([a[0] for a in zaehler.dns_aufrufe] == ["192.0.2.30"],
                      f"53 wird geprueft (war: {zaehler.dns_aufrufe})")
-    fehler += pruefe(any(z["pruefung"] == "dns" and "DNSSEC" in z["text"] for z in zeilen),
+    fehler += pruefe(any(z["check"] == "dns" and "DNSSEC" in z["text"] for z in zeilen),
                      "die fehlende DNSSEC-Pruefung landet als Zeile")
     fehler += pruefe(not zaehler.smb_aufrufe and not zaehler.web_aufrufe,
                      "kein SMB- und kein Web-Aufruf auf diesem Host")
@@ -137,7 +137,7 @@ def test_nur_wo_der_port_offen_ist():
 
     zeilen = checker.pruefe_host("192.0.2.10", ["445"])
     fehler += pruefe([a[1] for a in zaehler.smb_aufrufe] == [445], "445 wird geprueft")
-    fehler += pruefe(len(zeilen) == 1 and zeilen[0]["pruefung"] == "smb",
+    fehler += pruefe(len(zeilen) == 1 and zeilen[0]["check"] == "smb",
                      "und liefert eine SMB-Zeile")
     return fehler
 
@@ -148,9 +148,9 @@ def test_smb_ohne_signierung_ist_hoch():
                            "dialect": "2.0.2", "security_mode": 0})
     mit_ersatz(zaehler)
     zeilen = checker.pruefe_host("192.0.2.11", ["445"])
-    fehler += pruefe(zeilen[0]["schwere"] == "high",
-                     f"without signing = high (was: {zeilen[0]['schwere']})")
-    fehler += pruefe(zeilen[0]["gemessen"]["dialekt"] == "2.0.2",
+    fehler += pruefe(zeilen[0]["severity"] == "high",
+                     f"without signing = high (was: {zeilen[0]['severity']})")
+    fehler += pruefe(zeilen[0]["measured"]["dialect"] == "2.0.2",
                      "der gemessene Dialekt steht dabei")
     return fehler
 
@@ -161,7 +161,7 @@ def test_web_ohne_beanstandung_ist_trotzdem_eine_zeile():
     zaehler = Zaehler()
     mit_ersatz(zaehler)
     zeilen = checker.pruefe_host("192.0.2.12", ["80"])
-    fehler += pruefe(len(zeilen) == 1 and zeilen[0]["schwere"] == "ok",
+    fehler += pruefe(len(zeilen) == 1 and zeilen[0]["severity"] == "ok",
                      f"eine Zeile mit 'ok' (war: {zeilen})")
     fehler += pruefe("80" in str([a[1] for a in zaehler.web_aufrufe]), "Port 80 wurde angesehen")
     return fehler
@@ -176,7 +176,7 @@ def test_abgelaufenes_zertifikat_wird_gemeldet():
     zeilen = checker.pruefe_host("192.0.2.13", ["443"])
     fehler += pruefe(any("abgelaufen" in z["text"] for z in zeilen),
                      "abgelaufenes Zertifikat steht drin")
-    fehler += pruefe(any(z["schwere"] == "hoch" for z in zeilen), "und ist hoch")
+    fehler += pruefe(any(z["severity"] == "high" for z in zeilen), "und ist high")
     return fehler
 
 
@@ -204,7 +204,7 @@ def test_ablage_ist_atomar_und_altert():
     with tempfile.TemporaryDirectory() as tmp:
         pfad = os.path.join(tmp, "checker.json")
         daten = {"stand": "2026-12-05T04:00:00", "hosts_geprueft": 1,
-                 "zaehlung": {"hoch": 0, "hinweis": 1, "ok": 0}, "befunde": []}
+                 "zaehlung": {"high": 0, "notice": 1, "ok": 0}, "befunde": []}
         checker.schreiben(daten, pfad)
         fehler += pruefe(checker.lesen(pfad)["hosts_geprueft"] == 1, "Rundlauf liest zurueck")
         fehler += pruefe(not os.path.exists(pfad + ".neu"), "keine Zwischendatei liegen geblieben")
@@ -215,12 +215,14 @@ def test_ablage_ist_atomar_und_altert():
 
 
 def test_bericht_hat_eine_eigene_sektion():
+    """Der Prüferstand geht unveraendert in den Bericht - kein zweites Schema."""
     fehler = 0
-    befunde = {"gruppen": [], "zaehlung": {}, "checker": {
-        "stand": "2026-12-05T04:00:00",
-        "zaehlung": {"hoch": 1, "hinweis": 0, "ok": 0},
-        "befunde": [{"ip": "192.0.2.30", "ziel": "192.0.2.30:445", "pruefung": "smb",
-                     "schwere": "hoch", "text": "SMB kann keine Signierung."}]}}
+    zaehler = Zaehler(smb={"reachable": True, "signing": "none",
+                           "dialect": "2.0.2", "security_mode": 0})
+    mit_ersatz(zaehler)
+    ergebnis = checker.sammle([{"IPs": "192.0.2.30", "Alive": "1", "Ports": "445"}],
+                              timeout=1)
+    befunde = {"gruppen": [], "zaehlung": {}, "checker": ergebnis}
     bericht = report.bericht_bauen(befunde, {"hosts": []})
     text = report.markdown(bericht)
     fehler += pruefe("Prüfungen ohne CVE" in text, "eigene Sektion im Bericht")

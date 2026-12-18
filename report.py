@@ -165,9 +165,9 @@ def bericht_bauen(befunde, verlauf=None, katalog=None, zeit=None,
             "zaehlung": (befund_daten.get("checker") or {}).get("zaehlung") or {},
             "befunde": [{
                 "host": saeubern(b.get("ip"), 40),
-                "ziel": saeubern(b.get("ziel"), 60),
-                "pruefung": saeubern(b.get("pruefung"), 12),
-                "schwere": saeubern(b.get("schwere"), 12),
+                "target": saeubern(b.get("target"), 60),
+                "check": saeubern(b.get("check"), 12),
+                "severity": saeubern(b.get("severity"), 12),
                 "text": saeubern(b.get("text"), 200),
             } for b in ((befund_daten.get("checker") or {}).get("befunde") or [])],
         },
@@ -288,12 +288,12 @@ def markdown(bericht):
     if checker.get("befunde"):
         teile += ["", "## Prüfungen ohne CVE", "",
                   f"Stand: {checker.get('stand') or 'unbekannt'} — "
-                  f"{checker['zaehlung'].get('hoch', 0)} dringend, "
-                  f"{checker['zaehlung'].get('hinweis', 0)} Hinweise, "
+                  f"{checker['zaehlung'].get('high', 0)} dringend, "
+                  f"{checker['zaehlung'].get('notice', 0)} Hinweise, "
                   f"{checker['zaehlung'].get('ok', 0)} ohne Beanstandung.", "",
                   "| Ziel | Prüfung | Schwere | Ergebnis |", "|---|---|---|---|"]
         for b in checker["befunde"]:
-            teile.append("| {ziel} | {pruefung} | {schwere} | {text} |".format(**b))
+            teile.append("| {target} | {check} | {severity} | {text} |".format(**b))
 
     if bericht.get("hinweis_aussen"):
         teile += ["", "## Herkunft der Versionsbereiche", "", bericht["hinweis_aussen"]]

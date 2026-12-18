@@ -66,17 +66,17 @@ def _vorschlag(ziel, problem, felder, jetzt):
 def aus_pruefer(pruefer_stand, jetzt=None):
     """Aus Prüfergebnissen Vorschläge machen.
 
-    Nur Befunde der Stufe "hoch" werden zu Vorschlägen. Ein fehlender
+    Nur Befunde der Stufe "high" werden zu Vorschlägen. Ein fehlender
     Sicherheits-Header ist ein Hinweis, keine Handlung - wer daraus einen
     Vorschlag macht, erzieht den Menschen zum Wegklicken.
     """
     jetzt = _jetzt(jetzt)
     vorschlaege = []
     for befund in (pruefer_stand or {}).get("befunde") or []:
-        if befund.get("schwere") != "hoch":
+        if befund.get("severity") != "high":
             continue
-        ziel = befund.get("ziel") or befund.get("ip") or "?"
-        problem = f"checker:{befund.get('pruefung')}"
+        ziel = befund.get("target") or befund.get("ip") or "?"
+        problem = f"checker:{befund.get('check')}"
         felder = felder_fuer(problem, ziel, befund)
         vorschlag = _vorschlag(ziel, problem, felder, jetzt)
         if vorschlag:
@@ -97,11 +97,11 @@ def felder_fuer(problem, ziel, befund):
     Bewusst konservativ: Solange wir keine geprüfte Handlungsanweisung haben,
     gibt es keinen Vorschlag. Lieber kein Vorschlag als ein geratener.
     """
-    gemessen = (befund or {}).get("gemessen") or {}
+    gemessen = (befund or {}).get("measured") or {}
     if problem == "checker:smb":
-        signierung = gemessen.get("signierung")
-        if signierung != "keine":
-            return None            # "moeglich" ist ein Hinweis, kein Eingriff
+        signierung = gemessen.get("signing")
+        if signierung != "none":
+            return None            # "possible" ist ein Hinweis, kein Eingriff
         host = ziel.split(":")[0]
         return {
             "ziel": ziel,

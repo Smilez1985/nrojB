@@ -137,14 +137,14 @@ function listeZeichnen() {
 // Prüfungen ohne CVE: SMB-Signierung, Web-Oberflächen, Zertifikate. Getrennt
 // von den CVE-Gruppen, weil es eine andere Art Aussage ist - eine Eigenschaft
 // des Dienstes, kein Eintrag in einer Datenbank.
-const SCHWERE = {hoch: 'hoch', hinweis: 'Hinweis', ok: 'ohne Beanstandung'};
+const SEVERITY = {high: 'hoch', notice: 'Hinweis', ok: 'ohne Beanstandung'};
 
 function prueferZeichnen(filter) {
     const behaelter = document.getElementById('checker-liste');
     if (!behaelter) return;
     const zeilen = ((prueferStand || {}).befunde || []).filter(b => {
         if (!filter) return true;
-        return `${b.ip} ${b.ziel} ${b.pruefung} ${b.text}`.toLowerCase().includes(filter);
+        return `${b.ip} ${b.target} ${b.check} ${b.text}`.toLowerCase().includes(filter);
     });
 
     if (!prueferStand) {
@@ -159,9 +159,9 @@ function prueferZeichnen(filter) {
     const kopf = `Stand ${esc((prueferStand.stand || '').replace('T', ' '))} —
         ${(prueferStand.hosts_geprueft || 0)} Hosts geprüft`;
     const html = zeilen.map(b => `<div class="pruef-zeile">
-            <span class="ziel">${esc(b.ziel)}</span>
-            <span class="pruef-art">${esc(b.pruefung)}</span>
-            <span class="schwere ${esc(b.schwere)}">${esc(SCHWERE[b.schwere] || b.schwere)}</span>
+            <span class="target">${esc(b.target)}</span>
+            <span class="check">${esc(b.check)}</span>
+            <span class="severity ${esc(b.severity)}">${esc(SEVERITY[b.severity] || b.severity)}</span>
             <span class="pruef-text">${esc(b.text)}</span>
         </div>`).join('');
     behaelter.innerHTML = `<div class="leer">${kopf}</div>${html}`;

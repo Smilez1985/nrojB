@@ -24,10 +24,10 @@ def pruefe(bedingung, text):
     return 0 if bedingung else 1
 
 
-def smb_befund(schwere="hoch", signierung="keine", ziel="192.0.2.10:445"):
-    return {"ip": ziel.split(":")[0], "ziel": ziel, "pruefung": "smb",
-            "schwere": schwere, "text": "SMB kann keine Signierung.",
-            "gemessen": {"signierung": signierung, "dialekt": "3.0.2"}}
+def smb_befund(severity="high", signing="none", target="192.0.2.10:445"):
+    return {"ip": target.split(":")[0], "target": target, "check": "smb",
+            "severity": severity, "text": "SMB kann keine Signierung.",
+            "measured": {"signing": signing, "dialect": "3.0.2"}}
 
 
 def test_sechs_pflichtfelder():
@@ -52,10 +52,10 @@ def test_nur_schwere_hoch_wird_vorschlag():
     Vorschlag werden, sonst erzieht man den Menschen zum Wegklicken."""
     fehler = 0
     jetzt = datetime(2026, 12, 12, 22, 0)
-    hinweis = dict(smb_befund(), schwere="hinweis", pruefung="web")
+    hinweis = dict(smb_befund(), severity="notice", check="web")
     fehler += pruefe(reaction.aus_pruefer({"befunde": [hinweis]}, jetzt) == [],
                      "Hinweis ergibt keinen Vorschlag")
-    moeglich = smb_befund(signierung="moeglich")
+    moeglich = smb_befund(signing="possible")
     fehler += pruefe(reaction.aus_pruefer({"befunde": [moeglich]}, jetzt) == [],
                      "'Signierung moeglich' ergibt keinen Vorschlag (kein Eingriff)")
     return fehler
@@ -167,6 +167,34 @@ def test_ablage_rundlauf():
     return fehler
 
 
+def test_echter_prueferstand_wird_zum_vorschlag():
+    """Was checker.py liefert, muss reaction lesen koennen - dasselbe Schema."""
+    fehler = 0
+    import checker
+
+    class Ersatz:
+        def smb(self, host, port=445, timeout=4):
+            return {"host": host, "port": port, "reachable": True, "error": "",
+                    "security_mode": 0, "signing": "none", "dialect": "3.0.2"}
+
+    def einsetzen(quelle):
+        checker.smbcheck.probe = quelle.smb
+
+    alter_probe = checker.smbcheck.probe
+    einsetzen(Ersatz())
+    try:
+        stand = checker.sammle([{"IPs": "192.0.2.10", "Alive": "1", "Ports": "445"}], timeout=1)
+    finally:
+        checker.smbcheck.probe = alter_probe
+    vorschlaege = reaction.aus_pruefer(stand, datetime(2026, 12, 12, 22, 0))
+    fehler += pruefe(len(vorschlaege) == 1,
+                     f"ein Vorschlag aus dem echten Stand (war: {len(vorschlaege)})")
+    if vorschlaege:
+        fehler += pruefe(vorschlaege[0]["ziel"] == "192.0.2.10:445",
+                         "Ziel ist der Pruefer-Ziel-String")
+    return fehler
+
+
 def main():
     print("Reaktionsschicht: Vorschlaege, Entscheidungen, kein Ausfuehren")
     fehler = 0
@@ -174,7 +202,7 @@ def main():
                  test_ohne_felder_kein_vorschlag, test_ein_offener_vorschlag_je_problem,
                  test_sperre_nach_ablehnung, test_verfall_ist_keine_zustimmung,
                  test_entscheidungen_werden_festgehalten, test_kein_ausfuehrungspfad,
-                 test_ablage_rundlauf):
+                 test_ablage_rundlauf, test_echter_prueferstand_wird_zum_vorschlag):
         kopf = (test.__doc__ or "").strip().split("\n")[0]
         print(f"\n{test.__name__} - {kopf}")
         fehler += test()
