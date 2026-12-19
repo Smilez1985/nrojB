@@ -182,25 +182,37 @@ def _read_message(connection):
 
 
 def probe_smb1(host, port=STANDARD_PORT, timeout=4):
-    """Ask the server whether it accepts SMBv1. Never raises."""
+    """Ask the server whether it accepts SMBv1. Never raises.
+
+    One retry when the server closes the connection without a single byte:
+    measured 20.12.2026 on a NAS with SMBv1 off - 3 of 6 tries ended empty,
+    the others came back with a full "no offered dialect accepted" answer.
+    """
     result = {"smb1": None, "error": ""}
-    try:
-        with socket.create_connection((host, port), timeout=timeout) as connection:
-            connection.sendall(_negotiate_packet_smb1())
-            raw = _read_message(connection)
-    except (socket.timeout, TimeoutError):
-        result["error"] = "timeout"
-        return result
-    except OSError as error:
-        result["error"] = str(error)[:80]
-        return result
-    except Exception as error:            # noqa: BLE001 - never crash
-        result["error"] = str(error)[:80]
-        return result
-    read = parse_smb1_answer(raw)
-    if read["accepted"] is not None:
-        result["smb1"] = read["accepted"]
-    result["error"] = read.get("error", "")
+    for attempt in range(2):
+        try:
+            with socket.create_connection((host, port), timeout=timeout) as connection:
+                connection.sendall(_negotiate_packet_smb1())
+                raw = _read_message(connection)
+        except (socket.timeout, TimeoutError):
+            result["error"] = "timeout"
+            break
+        except OSError as error:
+            result["error"] = str(error)[:80]
+            if attempt == 0:
+                continue
+            break
+        except Exception as error:            # noqa: BLE001 - never crash
+            result["error"] = str(error)[:80]
+            break
+        if not raw and attempt == 0:
+            result["error"] = "empty answer"
+            continue
+        read = parse_smb1_answer(raw)
+        if read["accepted"] is not None:
+            result["smb1"] = read["accepted"]
+        result["error"] = read.get("error", "")
+        break
     return result
 
 

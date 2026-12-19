@@ -148,6 +148,32 @@ def test_probe_against_a_local_server():
     return failures
 
 
+def test_retry_after_an_empty_answer():
+    """A server that closes without a byte gets one more try."""
+    print("Empty answer from the SMB1 probe")
+    failures = 0
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.bind(("127.0.0.1", 0))
+    server.listen(2)
+    port = server.getsockname()[1]
+
+    def serve():
+        first, _addr = server.accept()
+        with first:
+            first.recv(1024)
+        second, _addr = server.accept()
+        with second:
+            second.recv(1024)
+            second.sendall(smb1_answer(dialect_index=0))
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    result = smbcheck.probe_smb1("127.0.0.1", port, timeout=2)
+    server.close()
+    failures += check(result["smb1"] is True, f"second attempt is read: {result}")
+    return failures
+
+
 def test_verdict():
     print("Verdict")
     failures = 0
@@ -184,7 +210,8 @@ def main():
     print("=== SMB negotiation")
     failures = 0
     for test in (test_packet, test_three_states, test_nonsense, test_smb1_answer,
-                 test_probe_against_a_local_server, test_verdict):
+                 test_probe_against_a_local_server, test_retry_after_an_empty_answer,
+                 test_verdict):
         failures += test()
     print("=== " + ("all good" if not failures else f"{failures} FAILURES"))
     return 1 if failures else 0
