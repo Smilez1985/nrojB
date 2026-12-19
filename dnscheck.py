@@ -17,11 +17,19 @@ a small thing, but it says what is running there.
 No package, no tool: a DNS header is a dozen fields. What is NOT measured here
 is written in the design - among other things rebinding per range and whether
 the resolver is reachable from outside.
+
+Second opinion from `delv`: when the two broken-signature probes contradict
+each other, delv (bind9-dnsutils) asks the same resolver and validates the
+signatures *itself* instead of believing the resolver's SERVFAIL or its
+address. If delv is not installed the finding says so; it is never skipped
+silently.
 """
 
 import os
+import shutil
 import socket
 import struct
+import subprocess
 
 STANDARD_PORT = 53
 CONTROL_NAME = "example.com"
@@ -147,13 +155,67 @@ REBIND_PROBES = (
 # minutes later, with an address. Only matching results are written down.
 DNSSEC_BROKEN = ("dnssec-failed.org", "sigfail.verteiltesysteme.net")
 
+DELV_TIMEOUT = 6
+
+def delv_verdict(host, name, timeout=DELV_TIMEOUT, binary=None, port=STANDARD_PORT):
+    """Ask delv about one name and read its verdict.
+
+    delv validates the signature chain itself. Measured on 19.12.2026 against
+    three validating resolvers: they answer SERVFAIL and delv says "resolution
+    failed: failure". Against a resolver that hands out the broken record delv
+    says "broken trust chain" or "no valid signature found". The tool exits 0
+    in both cases - the verdict lives in the text, not in the return code.
+    """
+    path = binary if binary is not None else shutil.which("delv")
+    if not path:
+        return {"verdict": "missing", "text": "delv is not installed"}
+    try:
+        done = subprocess.run([path, "-p", str(port), f"@{host}", name, "A"],
+                              capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return {"verdict": "unknown", "text": "delv: timeout"}
+    except OSError as error:
+        return {"verdict": "unknown", "text": f"delv: {str(error)[:80]}"}
+    output = ((done.stdout or "") + (done.stderr or ""))
+    text = output.lower()
+    # Order matters: a broken answer still carries a "fully validated" line for
+    # the part of the chain that was fine.
+    if ("broken trust chain" in text or "no valid signature" in text
+            or "rrsig failed to verify" in text or "no valid rrsig" in text):
+        return {"verdict": "bogus", "text": "signatures do not verify"}
+    if "resolution failed: failure" in text or "servfail" in text:
+        return {"verdict": "servfail", "text": "resolver answered SERVFAIL"}
+    if "; fully validated" in text:
+        return {"verdict": "validated", "text": "fully validated"}
+    return {"verdict": "unknown", "text": "delv gave no clear verdict"}
+
+def _delv_zweitmeinung(host, timeout, port=STANDARD_PORT):
+    """Ask delv about both broken names and condense the two verdicts."""
+    per_name = {}
+    for name in DNSSEC_BROKEN:
+        per_name[name] = delv_verdict(host, name, timeout=max(DELV_TIMEOUT, timeout * 2),
+                                      port=port)
+    kinds = {v["verdict"] for v in per_name.values()}
+    if "missing" in kinds:
+        verdict = "missing"
+    elif "bogus" in kinds:
+        verdict = "bogus"
+    elif kinds == {"servfail"}:
+        verdict = "servfail"
+    elif kinds == {"validated"}:
+        verdict = "validated"
+    else:
+        verdict = "unknown"
+    return {"verdict": verdict,
+            "per_name": {name: v["verdict"] for name, v in per_name.items()}}
+
 
 def probe(host, port=STANDARD_PORT, timeout=4):
     """Question one resolver. Result as a dict, never an exception."""
     result = {"host": host, "port": port, "reachable": False, "error": "",
               "recursion": "unknown", "dnssec": "unknown", "version": None,
               "control_name": CONTROL_NAME, "dnssec_probes": DNSSEC_BROKEN,
-              "dnssec_per_probe": {}, "rebind": {}}
+              "dnssec_per_probe": {}, "rebind": {}, "delv": None}
 
     control = query(host, CONTROL_NAME, A, timeout, port)
     if not control["answered"]:
@@ -191,6 +253,9 @@ def probe(host, port=STANDARD_PORT, timeout=4):
         result["dnssec"] = "not"
     elif "validated" in values and "not" in values:
         result["dnssec"] = "contradictory"
+        # Second opinion only where the two probes disagree: delv validates
+        # the chain itself instead of believing the resolver.
+        result["delv"] = _delv_zweitmeinung(host, timeout, port)
     # otherwise "unknown": no answer is no statement.
 
     version = query(host, "version.bind", TXT, timeout, port, qclass=CLASS_CHAOS)
@@ -250,10 +315,24 @@ def findings(result):
         lines.append({"check": "dns", "severity": "ok",
                       "text": "The name service validates DNSSEC and refuses forged answers."})
     elif result.get("dnssec") == "contradictory":
-        lines.append({"check": "dns", "severity": "notice",
-                      "text": ("The two DNSSEC probes contradict each other: one is "
-                               "refused, the other answered. No verdict can be made "
-                               "from that - measure twice, with a pause in between.")})
+        text = ("The two DNSSEC probes contradict each other: one is "
+                "refused, the other answered. No verdict can be made "
+                "from that - measure twice, with a pause in between.")
+        delv = result.get("delv") or {}
+        verdict = delv.get("verdict")
+        if verdict == "bogus":
+            text += (" delv validated the answers itself: the resolver handed out "
+                     "records whose signature does not verify - it does not "
+                     "validate DNSSEC.")
+        elif verdict == "servfail":
+            text += (" delv validated them itself: the resolver answered SERVFAIL "
+                     "for both broken names - this time it validated.")
+        elif verdict == "missing":
+            text += (" A second opinion is not possible here: delv is not "
+                     "installed.")
+        elif verdict:
+            text += " delv gave no clear verdict of its own."
+        lines.append({"check": "dns", "severity": "notice", "text": text})
 
     if result.get("version"):
         lines.append({"check": "dns", "severity": "notice",

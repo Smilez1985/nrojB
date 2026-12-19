@@ -114,7 +114,8 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
                            "text": zeile["text"],
                            "measured": {"recursion": ergebnis.get("recursion"),
                                         "dnssec": ergebnis.get("dnssec"),
-                                        "version": ergebnis.get("version")}})
+                                        "version": ergebnis.get("version"),
+                                        "delv": ergebnis.get("delv")}})
 
     if not nur_web and SSH_PORT in offen:
         ergebnis = nsecheck.probe(ip, int(SSH_PORT), timeout=timeout * 20)

@@ -517,6 +517,17 @@ Two rules, the same as everywhere else here:
   and `nip.io` being resolvable — where a blocklist eats them, the field says
   `unbekannt` rather than `ok`.
 
+**Second opinion from `delv`.** Where the two DNSSEC probes contradict each
+other, `delv` (bind9-dnsutils) asks the same resolver and validates the
+signatures *itself*, instead of believing the resolver's SERVFAIL or its
+address. Measured 19.12.2026: three validating resolvers answer SERVFAIL and
+delv reports `resolution failed: failure`; a resolver that hands out the
+broken record gets `broken trust chain` / `no valid signature found` from delv.
+The tool exits 0 in both cases, so the verdict is read from its words. The
+result rides along as `delv` in the measured block and becomes a sentence in
+the contradiction finding. A missing `delv` is named in that finding - never
+skipped silently.
+
 ### SMB: two negotiates, and what they cannot say
 
 Two first packets, both the ones every client sends before any account is in

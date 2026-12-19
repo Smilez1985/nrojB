@@ -277,19 +277,78 @@ def test_contradiction_is_no_verdict():
                 return _answer(question, rcode=0)[0]
         return _answer(question, rcode=0, a=['93.184.216.34'])[0]
 
+    gehra_aufrufe = []
+    echt = dnscheck.delv_verdict
+
+    def ersatz(host, name, **kwargs):
+        gehra_aufrufe.append(name)
+        return {"verdict": "bogus", "text": "signatures do not verify"}
+
+    def einsetzen(neu):
+        dnscheck.delv_verdict = neu
+
     service = Service(rule)
+    einsetzen(ersatz)
     try:
         result = dnscheck.probe('127.0.0.1', service.port, timeout=2)
     finally:
         service.stop()
+        einsetzen(echt)
     failures += check(result['dnssec'] == 'contradictory',
                       f"contradiction detected: {result['dnssec']}")
+    failures += check(result.get('delv', {}).get('verdict') == 'bogus',
+                      f"delv second opinion is recorded: {result.get('delv')}")
+    failures += check(sorted(gehra_aufrufe) == sorted(dnscheck.DNSSEC_BROKEN),
+                      "delv is asked about both broken names")
     lines = dnscheck.findings(result)
     failures += check(any('contradict' in line['text'] for line in lines),
                       "the finding says it in words")
+    failures += check(any('delv' in line['text'] and 'does not validate' in line['text']
+                          for line in lines),
+                      "and carries delv's verdict in plain words")
     failures += check(not any(line['severity'] == 'ok' and 'DNSSEC' in line['text']
                               for line in lines),
                       "and nothing claims 'validated'")
+    return failures
+
+
+def test_delv_verdicts():
+    """delv's verdict lives in its output, not in its return code."""
+    failures = 0
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        def fake(name, ausgabe):
+            path = os.path.join(tmp, name)
+            with open(path, "w", encoding="utf-8") as datei:
+                datei.write("#!/bin/sh\ncat <<'EOF'\n" + ausgabe + "\nEOF\nexit 0\n")
+            os.chmod(path, 0o755)
+            return path
+
+        bogus = fake("delv-bogus", ";; broken trust chain resolving 'x'\n; fully validated")
+        failures += check(dnscheck.delv_verdict("192.0.2.1", "dnssec-failed.org",
+                                                binary=bogus)["verdict"] == "bogus",
+                          "broken trust chain beats a later 'fully validated' line")
+        servfail = fake("delv-servfail", ";; resolution failed: failure")
+        failures += check(dnscheck.delv_verdict("192.0.2.1", "dnssec-failed.org",
+                                                binary=servfail)["verdict"] == "servfail",
+                          "SERVFAIL from the resolver is read as servfail")
+        good = fake("delv-good", "; fully validated\nexample.com. 300 IN A 192.0.2.1")
+        failures += check(dnscheck.delv_verdict("192.0.2.1", "example.com",
+                                                binary=good)["verdict"] == "validated",
+                          "a valid chain is read as validated")
+        nonsense = fake("delv-nichts", "irgendwas")
+        failures += check(dnscheck.delv_verdict("192.0.2.1", "example.com",
+                                                binary=nonsense)["verdict"] == "unknown",
+                          "unreadable output stays unknown")
+        failures += check(dnscheck.delv_verdict("192.0.2.1", "example.com",
+                                                binary="")["verdict"] == "missing",
+                          "a missing tool is named, not skipped")
+
+    ohne = dnscheck.findings({"reachable": True, "dnssec": "contradictory",
+                              "delv": {"verdict": "missing"}})
+    failures += check(any("not installed" in line["text"] for line in ohne),
+                      "the finding says when delv is missing")
     return failures
 
 
@@ -299,7 +358,8 @@ def main():
     for test in (test_open_without_dnssec, test_validating,
                  test_empty_answer_is_no_statement, test_wrong_id_is_discarded,
                  test_deaf_land, test_rebind_loopback_is_open,
-                 test_rebind_filtered_is_ok, test_contradiction_is_no_verdict):
+                 test_rebind_filtered_is_ok, test_contradiction_is_no_verdict,
+                 test_delv_verdicts):
         print(f"--- {test.__name__}")
         failures += test()
     print("=== " + ("all good" if not failures else f"{failures} FAILURES"))

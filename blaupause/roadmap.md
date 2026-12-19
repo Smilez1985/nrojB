@@ -40,12 +40,12 @@ full of `[x]` claims "nothing open" after a year and is wrong.
       loud instead of skipped.
 
 - [ ] **Small tools for what we cannot measure ourselves**
-      `delv` would have caught the flapping FRITZ!Box DNSSEC result: it
-      validates the chain itself instead of believing the resolver. Then
+      `delv` now gives the second opinion in `dnscheck` where the two DNSSEC
+      probes disagree, and a missing tool is named in the finding. Still open:
       `ssh-audit`, `avahi-utils` (mDNS), `snmp` (port 161 is open and unlooked),
-      `mosquitto-clients`, `arp-scan`, `smbclient` for guest access. Next step:
-      `dnscheck` gains a second opinion from `delv` where the two probes
-      disagree.
+      `mosquitto-clients`, `arp-scan`, `smbclient` for guest access (intrusive,
+      needs the owner's yes first). Next step: `dnscheck` reports through `delv`
+      on the device and `ssh-audit` checks the SSH servers.
 
 - [ ] **Close the gap on the device, not describe it**
       `uuo` says a run was fine while a daemon keeps the old library in memory.
