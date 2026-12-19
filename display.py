@@ -1,6 +1,6 @@
 #display.py
 # Description:
-# This file, display.py, is responsible for managing the e-ink display of the Bjorn project, updating it with relevant data and statuses.
+# This file, display.py, is responsible for managing the e-ink display of the nrojb project, updating it with relevant data and statuses.
 # It initializes the display, manages multiple threads for updating shared data and vulnerability counts, and handles the rendering of information
 # and images on the display.
 #
@@ -40,7 +40,7 @@ class Display:
         """Initialize the display and start the main image and shared data update threads."""
         self.shared_data = shared_data
         self.config = self.shared_data.config
-        self.shared_data.bjornstatustext2 = "Awakening..."
+        self.shared_data.status_detail = "Awakening..."
         self.commentaire_ia = Commentaireia()
         self.semaphore = threading.Semaphore(10)
         self.main_image = None
@@ -250,16 +250,16 @@ class Display:
         return (
             d.targetnbr, d.portnbr, d.vulnnbr, d.crednbr, d.coinnbr, d.levelnbr,
             d.zombiesnbr, d.networkkbnbr, d.datanbr, d.attacksnbr,
-            d.bjornstatustext, d.bjornstatustext2, d.bjornsay,
+            d.status_text, d.status_detail, d.say_text,
             self.manual_mode_txt, d.wifi_connected, d.pan_connected, d.usb_active,
         )
 
     def display_comment(self, status):
-        """Display the comment based on the status of the BjornOrch."""
+        """Display the comment based on the status of the Orchestrator."""
         comment = self.commentaire_ia.get_commentaire(status)
         if comment:
-            self.shared_data.bjornsay = comment
-            self.shared_data.bjornstatustext = self.shared_data.bjornorch_status
+            self.shared_data.say_text = comment
+            self.shared_data.status_text = self.shared_data.orch_status
         else:
             pass
 
@@ -292,7 +292,7 @@ class Display:
             return False
 
     def is_manual_mode(self):
-        """Check if the BjornOrch is in manual mode."""
+        """Check if the Orchestrator is in manual mode."""
         return self.shared_data.manual_mode
 
     def is_interface_connected(self, interface):
@@ -334,7 +334,7 @@ class Display:
         self.manual_mode_txt = ""
         while not self.shared_data.display_should_exit:
             try:
-                self.display_comment(self.shared_data.bjornorch_status)
+                self.display_comment(self.shared_data.orch_status)
                 # Liegen Befunde vor, sagt die Blase, was zu tun ist - statt
                 # eines Filmzitats. Der Tipp rechnet im Hintergrund und ohne
                 # Netz; hier wird nur abgeholt, was schon fertig ist.
@@ -342,7 +342,7 @@ class Display:
                     try:
                         kurz = tipps.hole()
                         if kurz:
-                            self.shared_data.bjornsay = kurz
+                            self.shared_data.say_text = kurz
                             if kurz != self.last_tipp:
                                 # Ein neuer Kurztipp ist eine Meldung, keine
                                 # Bildkosmetik: er darf den Mindestabstand
@@ -426,10 +426,10 @@ class Display:
                     else:
                         draw.text(text_pos, text, font=self.shared_data.font_arial9, fill=0)
 
-                self.shared_data.update_bjornstatus()
-                image.paste(self.shared_data.bjornstatusimage, (int(3 * self.scale_factor_x), int(60 * self.scale_factor_y)))
-                draw.text((int(35 * self.scale_factor_x), int(65 * self.scale_factor_y)), self.shared_data.bjornstatustext, font=self.shared_data.font_arial9, fill=0)
-                draw.text((int(35 * self.scale_factor_x), int(75 * self.scale_factor_y)), self.shared_data.bjornstatustext2, font=self.shared_data.font_arial9, fill=0)
+                self.shared_data.update_status_image()
+                image.paste(self.shared_data.status_image, (int(3 * self.scale_factor_x), int(60 * self.scale_factor_y)))
+                draw.text((int(35 * self.scale_factor_x), int(65 * self.scale_factor_y)), self.shared_data.status_text, font=self.shared_data.font_arial9, fill=0)
+                draw.text((int(35 * self.scale_factor_x), int(75 * self.scale_factor_y)), self.shared_data.status_detail, font=self.shared_data.font_arial9, fill=0)
 
                 # Get frise position based on display type
                 frise_x, frise_y = self.get_frise_position()
@@ -440,7 +440,7 @@ class Display:
                 draw.line((1, 59, self.shared_data.width - 1, 59), fill=0)
                 draw.line((1, 87, self.shared_data.width - 1, 87), fill=0)
 
-                lines = self.shared_data.wrap_text(self.shared_data.bjornsay, self.shared_data.font_arialbold, self.shared_data.width - 4)
+                lines = self.shared_data.wrap_text(self.shared_data.say_text, self.shared_data.font_arialbold, self.shared_data.width - 4)
                 y_text = int(90 * self.scale_factor_y)
 
                 if self.main_image is not None:
@@ -488,7 +488,7 @@ class Display:
 def handle_exit_display(signum, frame, display_thread=None):
     """Handle the exit signal and close the display.
 
-    `display_thread` ist wahlfrei: Bjorn.py ruft den Weg im Fehlerfall ohne
+    `display_thread` ist wahlfrei: nrojb.py ruft den Weg im Fehlerfall ohne
     Faden auf, und ein Aufraeumen, das am fehlenden Argument scheitert, ist
     keins.
     """

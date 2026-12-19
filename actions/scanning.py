@@ -605,10 +605,10 @@ class NetworkScanner:
         Initiates the network scan, updates the netkb file, and displays the results.
         """
         try:
-            self.shared_data.bjornorch_status = "NetworkScanner"
+            self.shared_data.orch_status = "NetworkScanner"
             self.logger.info("Starting Network Scanner")
             network = self.get_network()
-            self.shared_data.bjornstatustext2 = str(network)
+            self.shared_data.status_detail = str(network)
             portstart = self.shared_data.portstart
             portend = self.shared_data.portend
             extra_ports = self.shared_data.portlist

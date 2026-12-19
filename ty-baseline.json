@@ -1,7 +1,7 @@
 {
   "version": 0,
   "files": {
-    "Bjorn.py": [
+    "nrojb.py": [
       {
         "rule": "missing-argument",
         "startColumn": 8,

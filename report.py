@@ -144,7 +144,7 @@ def bericht_bauen(befunde, verlauf=None, katalog=None, zeit=None,
 
     return {
         "format": BERICHT_FORMAT,
-        "werkzeug": f"Bjorn (Fork, Scanner-Modus) {version}",
+        "werkzeug": f"nrojb (Fork, Scanner-Modus) {version}",
         "erzeugt": _zeit(zeit),
         "grundsatz": ("Dieser Bericht ist das Ergebnis von Messungen, nicht von "
                       "Angriffen. Kein Exploit wurde ausgeführt, kein Passwort "

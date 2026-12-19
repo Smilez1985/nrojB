@@ -1,6 +1,6 @@
 #shared.py
 # Description:
-# This file, shared.py, is a core component responsible for managing shared resources and data for different modules in the Bjorn project.
+# This file, shared.py, is a core component responsible for managing shared resources and data for different modules in the nrojb project.
 # It handles the initialization and configuration of paths, logging, fonts, and images. Additionally, it sets up the environment, 
 # creates necessary directories and files, and manages the loading and saving of configuration settings.
 # 
@@ -121,7 +121,7 @@ class SharedData:
         """ It can be used to reset the configuration settings to their default values."""
         """ You can mofify the json file shared_config.json or on the web page to change the default values of the configuration settings."""
         return {
-            "__title_Bjorn__": "Settings",
+            "__title_nrojb__": "Settings",
             "manual_mode": False,
             "websrv": True,
             "web_increment ": False,
@@ -141,7 +141,7 @@ class SharedData:
             
             "startup_delay": 10,
             "web_auth_enabled": True,
-            "web_auth_user": "bjorn",
+            "web_auth_user": "nrojb",
             "web_auth_password": "",
             "web_delay": 2,
             "screen_delay": 5,
@@ -161,7 +161,7 @@ class SharedData:
             "failed_retry_delay": 600,
             "success_retry_delay": 900,
             # Taktung der Anmeldeversuche (siehe cadence.py). Ohne Pause und mit
-            # 40 Faeden loest Bjorn Sperren aus; 4 Faeden und 250 ms sind der
+            # 40 Faeden loest nrojb Sperren aus; 4 Faeden und 250 ms sind der
             # Kompromiss zwischen Tempo und Ruecksicht.
             "takt_threads": 4,
             "takt_pause_ms": 250,
@@ -178,7 +178,7 @@ class SharedData:
             "ai_stil": "openai",
             "ai_basis": "",
             "ai_modell": "",
-            "ai_key_env": "BJORN_AI_KEY",
+            "ai_key_env": "NROJB_AI_KEY",
             "ai_timeout_s": 20,
             # Wie oft der Update-Stand gegen die Veroeffentlichung gemessen wird.
             "update_check_hours": 6,
@@ -200,7 +200,7 @@ class SharedData:
             "mac_scan_blacklist": [],
             "ip_scan_blacklist": [],
             "steal_file_names": ["ssh.csv","hack.txt"],
-            "steal_file_extensions": [".bjorn",".hack",".flag"],
+            "steal_file_extensions": [".nrojb",".hack",".flag"],
             
             "__title_network__": "Network",
             "nmap_scan_aggressivity": "-T2",
@@ -397,16 +397,16 @@ class SharedData:
         self.display_should_exit = False
         self.orchestrator_should_exit = False 
         self.webapp_should_exit = False 
-        self.bjorn_instance = None
+        self.app_instance = None
         self.wifichanged = False
         self.bluetooth_active = False
         self.wifi_connected = False
         self.pan_connected = False
         self.usb_active = False
-        self.bjornsays = "Hacking away..."
-        self.bjornorch_status = "IDLE"
-        self.bjornstatustext = "IDLE"
-        self.bjornstatustext2 = "Awakening..."
+        self.sayings = "Hacking away..."
+        self.orch_status = "IDLE"
+        self.status_text = "IDLE"
+        self.status_detail = "Awakening..."
         self.scale_factor_x = self.width / self.ref_width
         self.scale_factor_y = self.height / self.ref_height
         self.text_frame_top = int(88 * self.scale_factor_x)
@@ -622,8 +622,8 @@ class SharedData:
             logger.info("Loading images...")
 
             # Load static images from the root of staticpicdir
-            self.bjornstatusimage = None
-            self.bjorn1 = self.load_image(os.path.join(self.staticpicdir, 'bjorn1.bmp')) # Used to calculate the center of the screen
+            self.status_image = None
+            self.center_ref = self.load_image(os.path.join(self.staticpicdir, 'center_ref.bmp')) # Used to calculate the center of the screen
             self.port = self.load_image(os.path.join(self.staticpicdir, 'port.bmp'))
             self.frise = self.load_image(os.path.join(self.staticpicdir, 'frise.bmp'))
             self.target = self.load_image(os.path.join(self.staticpicdir, 'target.bmp'))
@@ -684,25 +684,25 @@ class SharedData:
                     logger.info(f"Loaded {len(images)} images for status {status}.")
 
 
-            """Calculate the position of the Bjorn image on the screen to center it"""
-            self.x_center1 = (self.width - self.bjorn1.width) // 2
-            self.y_bottom1 = self.height - self.bjorn1.height
+            """Calculate the position of the nrojb image on the screen to center it"""
+            self.x_center1 = (self.width - self.center_ref.width) // 2
+            self.y_bottom1 = self.height - self.center_ref.height
 
         except Exception as e:
             logger.error(f"Error loading images: {e}")
             raise
 
-    def update_bjornstatus(self):
-        """ Using getattr to obtain the reference of the attribute with the name stored in self.bjornorch_status"""
+    def update_status_image(self):
+        """ Using getattr to obtain the reference of the attribute with the name stored in self.orch_status"""
         try:
-            self.bjornstatusimage = getattr(self, self.bjornorch_status)
-            if self.bjornstatusimage is None:
+            self.status_image = getattr(self, self.orch_status)
+            if self.status_image is None:
                 raise AttributeError
         except AttributeError:
-            logger.warning(f"The image for status {self.bjornorch_status} is not available, using IDLE image by default.")
-            self.bjornstatusimage = self.attack
+            logger.warning(f"The image for status {self.orch_status} is not available, using IDLE image by default.")
+            self.status_image = self.attack
         
-        self.bjornstatustext = self.bjornorch_status  # Mettre à jour le texte du statut
+        self.status_text = self.orch_status  # Mettre à jour le texte du statut
 
 
     def load_image(self, image_path):
@@ -725,7 +725,7 @@ class SharedData:
     def update_image_randomizer(self):
         """Update the image randomizer and the imagegen variable."""
         try:
-            status = self.bjornstatustext
+            status = self.status_text
             if status in self.image_series and self.image_series[status]:
                 random_index = random.randint(0, len(self.image_series[status]) - 1)
                 self.imagegen = self.image_series[status][random_index]

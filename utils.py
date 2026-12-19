@@ -22,7 +22,7 @@ logger = Logger(name="utils.py", level=logging.DEBUG)
 def ist_loot_pfad(pfad):
     """True, wenn der Pfad in einem frueheren Beute-Ordner liegt.
 
-    Bjorn kopiert Beute in einen Ordner "data_stolen". Liegt der auf einem Ziel
+    nrojb kopiert Beute in einen Ordner "data_stolen". Liegt der auf einem Ziel
     selbst wieder frei (Freigabe, FTP-Wurzel, Desktop), findet der naechste Lauf
     die eigene Beute und kopiert sie erneut - bei jedem Durchgang eine Ebene
     tiefer. Der SSH-Weg hatte diese Pruefung zuerst; jetzt benutzen alle fuenf
@@ -424,7 +424,7 @@ class WebUtils:
             handler.end_headers()
 
     def serve_history(self, handler):
-        """Verlauf als JSON: was Bjorn ueber die Zeit gesehen hat."""
+        """Verlauf als JSON: was nrojb ueber die Zeit gesehen hat."""
         try:
             from history import History
             if getattr(self, "_history", None) is None:
@@ -445,7 +445,7 @@ class WebUtils:
         try:
             log_file_path = self.shared_data.webconsolelog
             if not os.path.exists(log_file_path):
-                subprocess.Popen(f"sudo tail -f /home/bjorn/Bjorn/data/logs/* > {log_file_path}", shell=True)
+                subprocess.Popen(f"sudo tail -f {self.shared_data.logsdir}/* > {log_file_path}", shell=True)
 
             with open(log_file_path, 'r') as log_file:
                 log_lines = log_file.readlines()
@@ -473,8 +473,8 @@ class WebUtils:
 
     def start_orchestrator(self, handler):
         try:
-            bjorn_instance = self.shared_data.bjorn_instance
-            bjorn_instance.start_orchestrator()
+            app_instance = self.shared_data.app_instance
+            app_instance.start_orchestrator()
             handler.send_response(200)
             handler.send_header("Content-type", "application/json")
             handler.end_headers()
@@ -487,8 +487,8 @@ class WebUtils:
 
     def stop_orchestrator(self, handler):
         try:
-            bjorn_instance = self.shared_data.bjorn_instance
-            bjorn_instance.stop_orchestrator()
+            app_instance = self.shared_data.app_instance
+            app_instance.stop_orchestrator()
             self.shared_data.orchestrator_should_exit = True
             handler.send_response(200)
             handler.send_header("Content-type", "application/json")
@@ -896,14 +896,14 @@ class WebUtils:
             handler.end_headers()
             handler.wfile.write(json.dumps({"status": "error", "message": str(e)}).encode('utf-8'))
 
-    def restart_bjorn_service(self, handler):
+    def restart_service(self, handler):
         try:
-            command = "sudo systemctl restart bjorn.service"
+            command = "sudo systemctl restart nrojb.service"
             subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             handler.send_response(200)
             handler.send_header("Content-type", "application/json")
             handler.end_headers()
-            handler.wfile.write(json.dumps({"status": "success", "message": "Bjorn service restarted successfully"}).encode('utf-8'))
+            handler.wfile.write(json.dumps({"status": "success", "message": "nrojb service restarted successfully"}).encode('utf-8'))
         except subprocess.CalledProcessError as e:
             handler.send_response(500)
             handler.send_header("Content-type", "application/json")

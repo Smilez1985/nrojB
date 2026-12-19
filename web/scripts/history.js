@@ -1,5 +1,5 @@
-// Verlauf: zeigt, was Bjorn ueber die Zeit gesehen hat.
-// Datenquelle ist /history (JSON), gefuellt aus data/state/bjorn.db.
+// Verlauf: zeigt, was nrojb ueber die Zeit gesehen hat.
+// Datenquelle ist /history (JSON), gefuellt aus data/state/nrojb.db.
 
 let verlaufDaten = null;
 

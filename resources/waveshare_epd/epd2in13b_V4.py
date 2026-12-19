@@ -34,7 +34,7 @@ from . import epdconfig
 EPD_WIDTH       = 122
 EPD_HEIGHT      = 250
 
-# Bjorn: this panel needs two planes (black + red). epd_helper reads this
+# nrojb: this panel needs two planes (black + red). epd_helper reads this
 # flag and calls display(buffer_black, buffer_red) instead of display(buffer).
 DUAL_PLANE      = True
 

@@ -2,7 +2,7 @@
 
 Laeuft ohne Testrahmen:  python3 tests/test_scanner_faeden.py
 
-Befund 13.12.2026: beim Netzscan sprang die Aufgabenzahl von bjorn.service
+Befund 13.12.2026: beim Netzscan sprang die Aufgabenzahl von nrojb.service
 alle 3,5 min auf 240-488, beim Start einmal auf 1023 bei einer Grenze von 505
 -- dmesg: "fork rejected by pids controller". Ursache: PortScanner.start()
 erzeugte einen Faden je Port und wartete erst DANACH im Semaphor. Begrenzt war

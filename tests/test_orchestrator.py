@@ -65,7 +65,7 @@ class Verdrahtung(orch.Orchestrator):
     def __init__(self, actions, anzahl=2):
         self.actions = actions
         self.host_pool = HostPool(anzahl)
-        self.shared_data = types.SimpleNamespace(bjornorch_status="", orchestrator_should_exit=False)
+        self.shared_data = types.SimpleNamespace(orch_status="", orchestrator_should_exit=False)
         self.semaphore = threading.Semaphore(4)
         self.aufrufe = []       # (Aktionsname, IP, id(Instanz))
         self.sperre = threading.Lock()
@@ -130,7 +130,7 @@ def test_parallel():
     fehler += pruefe(v.host_pool.hoechstgleich == 2,
                      f"zwei gleichzeitig (war {v.host_pool.hoechstgleich})")
     fehler += pruefe(len(instanzen) == 2, "je Host eine eigene Instanz")
-    fehler += pruefe(v.shared_data.bjornorch_status == "SMBBruteforce", "Status gesetzt")
+    fehler += pruefe(v.shared_data.orch_status == "SMBBruteforce", "Status gesetzt")
     return fehler
 
 

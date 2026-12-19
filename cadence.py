@@ -1,6 +1,6 @@
 """cadence.py - Taktung für Anmeldeversuche.
 
-Bjorn hat bisher mit 40 Fäden ohne Pause geraten. Gegen einen Rasen von
+nrojb hat bisher mit 40 Fäden ohne Pause geraten. Gegen einen Rasen von
 Versuchszahlen antwortet echte Hardware mit Sperren, und ein gesperrtes Konto
 ist schlimmer als ein nicht gefundenes Passwort: der Besitzer merkt es, und für
 den Rest des Laufs ist der Host verloren.

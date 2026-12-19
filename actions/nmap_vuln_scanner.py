@@ -103,7 +103,7 @@ class NmapVulnScanner:
         combined_result = ""
         success = True  # Initialize to True, will become False if an error occurs
         try:
-            self.shared_data.bjornstatustext2 = ip
+            self.shared_data.status_detail = ip
 
             aktuell = self.open_ports_now(ip, ports)
             if not aktuell:
@@ -131,7 +131,7 @@ class NmapVulnScanner:
         """
         Executes the vulnerability scan for a given IP and row data.
         """
-        self.shared_data.bjornorch_status = "NmapVulnScanner"
+        self.shared_data.orch_status = "NmapVulnScanner"
         ports = row["Ports"].split(";")
         scan_result = self.scan_vulnerabilities(ip, row["Hostnames"], row["MAC Address"], ports)
 

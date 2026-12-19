@@ -1,9 +1,9 @@
-"""history.py - Das Gedaechtnis von Bjorn.
+"""history.py - Das Gedaechtnis von nrojb.
 
 Bisher ueberschrieb jeder Scan die netkb.csv: kein erster Sichtungspunkt, kein
 letzter, kein Vergleich. "Neu" hiess "noch nicht in der Datei".
 
-Hier landet jeder Durchlauf in einer SQLite-Datenbank (data/state/bjorn.db,
+Hier landet jeder Durchlauf in einer SQLite-Datenbank (data/state/nrojb.db,
 WAL-Modus, weil ein Pi ohne USV im Stromausfall schreibt). Daneben entsteht eine
 Markdown-Ausgabe fuer Menschen und Sicherungen - nicht als Wahrheit, sondern als
 das, was auch ohne dieses Werkzeug lesbar bleibt.
@@ -80,7 +80,7 @@ class History:
         self.shared_data = shared_data
         self.state_dir = os.path.join(shared_data.datadir, "state")
         os.makedirs(self.state_dir, exist_ok=True)
-        self.db_path = os.path.join(self.state_dir, "bjorn.db")
+        self.db_path = os.path.join(self.state_dir, "nrojb.db")
         self.md_path = os.path.join(self.state_dir, "history.md")
         self.keep_runs = int(shared_data.config.get("history_keep_runs", 500) or 500)
         self._local = threading.local()
@@ -303,7 +303,7 @@ class History:
         cur = self.conn.cursor()
         laeufe = cur.execute(
             "SELECT id, started, finished, hosts, ports, changed FROM runs ORDER BY id DESC LIMIT 1").fetchone()
-        zeilen = ["# Bjorn — Verlauf", "",
+        zeilen = ["# nrojb — Verlauf", "",
                   f"Stand: {self._now()}", ""]
         if laeufe:
             zeilen += [f"Letzter Durchlauf: {laeufe[1]} (Nr. {laeufe[0]}) — "

@@ -5,7 +5,7 @@ import logging
 
 from PIL import Image
 
-# Bjorns Logger statt des Standard-Loggers: nur der schreibt in data/logs.
+# nrojbs Logger statt des Standard-Loggers: nur der schreibt in data/logs.
 try:
     from logger import Logger
     logger = Logger(name="epd_helper.py", level=logging.INFO)

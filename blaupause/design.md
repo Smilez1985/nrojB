@@ -39,7 +39,7 @@ remote-access holes, without losing the connection to upstream.
 
 **Not the goal:** rewriting Bjorn. What upstream solves stays upstream.
 
-The **installer** (`install/install-bjorn.sh`) belongs here: it sets Bjorn up
+The **installer** (`install/install-nrojb.sh`) belongs here: it sets the scanner up
 and is useless without Bjorn. What does not set Bjorn up — update check,
 Tailscale, operational monitoring — lives in a separate operations repository.
 
@@ -229,7 +229,7 @@ That is the largest blind spot of the tool, larger than any missing action.
 
 ### Storage: SQLite, with a Markdown export
 
-`data/state/bjorn.db`, one file, written after every run.
+`data/state/nrojb.db`, one file, written after every run.
 
 SQLite rather than Markdown because the requirements are queries, not prose:
 per host the last state, the diff to the previous run, the history of one port,

@@ -47,7 +47,7 @@ class SMBBruteforce:
         """
         Execute the brute force attack and update status.
         """
-        self.shared_data.bjornorch_status = "SMBBruteforce"
+        self.shared_data.orch_status = "SMBBruteforce"
         success, results = self.bruteforce_smb(ip, port)
         return 'success' if success else 'failed'
 
@@ -91,7 +91,7 @@ class SMBConnector:
         """
         Attempt to connect to an SMB service using the given credentials.
         """
-        conn = SMBConnection(user, password, "Bjorn", "Target", use_ntlm_v2=True)
+        conn = SMBConnection(user, password, "nrojb", "Target", use_ntlm_v2=True)
         try:
             conn.connect(adresse_ip, 445)
             shares = conn.listShares()

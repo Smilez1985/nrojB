@@ -1,6 +1,6 @@
-#bjorn.py
-# This script defines the main execution flow for the Bjorn application. It initializes and starts
-# various components such as network scanning, display, and web server functionalities. The Bjorn 
+#nrojb.py
+# This script defines the main execution flow for the nrojb application. It initializes and starts
+# various components such as network scanning, display, and web server functionalities. The nrojb 
 # class manages the primary operations, including initiating network scans and orchestrating tasks.
 # The script handles startup delays, checks for Wi-Fi connectivity, and coordinates the execution of
 # scanning and orchestrator tasks using semaphores to limit concurrent threads. It also sets up 
@@ -12,7 +12,7 @@
 # - is_wifi_connected: Checks for Wi-Fi connectivity using the nmcli command.
 
 # The script starts by loading shared data configurations, then initializes and sta
-# bjorn.py
+# nrojb.py
 
 
 import threading
@@ -28,10 +28,10 @@ from webapp import web_thread
 from orchestrator import Orchestrator
 from logger import Logger
 
-logger = Logger(name="Bjorn.py", level=logging.DEBUG)
+logger = Logger(name="nrojb.py", level=logging.DEBUG)
 
-class Bjorn:
-    """Main class for Bjorn. Manages the primary operations of the application."""
+class Nrojb:
+    """Main class for nrojb. Manages the primary operations of the application."""
     def __init__(self, shared_data):
         self.shared_data = shared_data
         self.commentaire_ia = Commentaireia()
@@ -39,13 +39,13 @@ class Bjorn:
         self.orchestrator = None
 
     def run(self):
-        """Main loop for Bjorn. Waits for Wi-Fi connection and starts Orchestrator."""
+        """Main loop for nrojb. Waits for Wi-Fi connection and starts Orchestrator."""
         # Wait for startup delay if configured in shared data
         if hasattr(self.shared_data, 'startup_delay') and self.shared_data.startup_delay > 0:
             logger.info(f"Waiting for startup delay: {self.shared_data.startup_delay} seconds")
             time.sleep(self.shared_data.startup_delay)
 
-        # Main loop to keep Bjorn running
+        # Main loop to keep nrojb running
         while not self.shared_data.should_exit:
             if not self.shared_data.manual_mode:
                 self.check_and_start_orchestrator()
@@ -89,8 +89,8 @@ class Bjorn:
             self.shared_data.orchestrator_should_exit = True
             self.orchestrator_thread.join()
             logger.info("Orchestrator thread stopped.")
-            self.shared_data.bjornorch_status = "IDLE"
-            self.shared_data.bjornstatustext2 = ""
+            self.shared_data.orch_status = "IDLE"
+            self.shared_data.status_detail = ""
             self.shared_data.manual_mode = True
         else:
             logger.info("Orchestrator thread is not running.")
@@ -133,7 +133,7 @@ class Bjorn:
         display_thread.start()
         return display_thread
 
-def handle_exit(sig, frame, display_thread, bjorn_thread, web_thread):
+def handle_exit(sig, frame, display_thread, main_thread, web_thread):
     """Handles the termination of the main, display, and web threads."""
     shared_data.should_exit = True
     shared_data.orchestrator_should_exit = True  # Ensure orchestrator stops
@@ -142,8 +142,8 @@ def handle_exit(sig, frame, display_thread, bjorn_thread, web_thread):
     handle_exit_display(sig, frame, display_thread)
     if display_thread.is_alive():
         display_thread.join()
-    if bjorn_thread.is_alive():
-        bjorn_thread.join()
+    if main_thread.is_alive():
+        main_thread.join()
     if web_thread.is_alive():
         web_thread.join()
     logger.info("Main loop finished. Clean exit.")
@@ -160,20 +160,20 @@ if __name__ == "__main__":
 
         logger.info("Starting display thread...")
         shared_data.display_should_exit = False  # Initialize display should_exit
-        display_thread = Bjorn.start_display()
+        display_thread = Nrojb.start_display()
 
-        logger.info("Starting Bjorn thread...")
-        bjorn = Bjorn(shared_data)
-        shared_data.bjorn_instance = bjorn  # Assigner l'instance de Bjorn à shared_data
-        bjorn_thread = threading.Thread(target=bjorn.run)
-        bjorn_thread.start()
+        logger.info("Starting nrojb thread...")
+        nrojb = Nrojb(shared_data)
+        shared_data.app_instance = nrojb  # Assigner l'instance de nrojb à shared_data
+        main_thread = threading.Thread(target=nrojb.run)
+        main_thread.start()
 
         if shared_data.config["websrv"]:
             logger.info("Starting the web server...")
             web_thread.start()
 
-        signal.signal(signal.SIGINT, lambda sig, frame: handle_exit(sig, frame, display_thread, bjorn_thread, web_thread))
-        signal.signal(signal.SIGTERM, lambda sig, frame: handle_exit(sig, frame, display_thread, bjorn_thread, web_thread))
+        signal.signal(signal.SIGINT, lambda sig, frame: handle_exit(sig, frame, display_thread, main_thread, web_thread))
+        signal.signal(signal.SIGTERM, lambda sig, frame: handle_exit(sig, frame, display_thread, main_thread, web_thread))
 
         # Der Hauptfaden muss warten, sonst laeuft er aus und Python beginnt mit
         # dem Herunterfahren, waehrend die Fäden weiterlaufen. Folge (gemessen am
@@ -181,9 +181,9 @@ if __name__ == "__main__":
         # Orchestrator-Durchlauf stirbt mit "cannot schedule new futures after
         # interpreter shutdown", der Waechter startet ihn neu - im Protokoll 14
         # bis 20 solcher Neustarts je Tag, ohne dass eine Aktion lief.
-        while bjorn_thread.is_alive():
-            bjorn_thread.join(timeout=5)
-        logger.info("Bjorn thread beendet - Programm endet.")
+        while main_thread.is_alive():
+            main_thread.join(timeout=5)
+        logger.info("nrojb thread beendet - Programm endet.")
 
 
     except Exception as e:

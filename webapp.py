@@ -38,7 +38,7 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
         cfg = self.shared_data.config or {}
         return (
             bool(cfg.get("web_auth_enabled", True)),
-            cfg.get("web_auth_user") or "bjorn",
+            cfg.get("web_auth_user") or "nrojb",
             cfg.get("web_auth_password") or "",
         )
 
@@ -68,7 +68,7 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
             return True
         body = b"Authentication required.\n"
         self.send_response(401)
-        self.send_header("WWW-Authenticate", 'Basic realm="Bjorn", charset="UTF-8"')
+        self.send_header("WWW-Authenticate", 'Basic realm="nrojb", charset="UTF-8"')
         self.send_header("Content-type", "text/plain")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -146,8 +146,8 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
             self.web_utils.serve_reaktion(self)
         elif self.path == '/history.html':
             self.serve_file_gzipped(os.path.join(self.shared_data.webdir, 'history.html'), 'text/html')
-        elif self.path == '/bjorn.html':
-            self.serve_file_gzipped(os.path.join(self.shared_data.webdir, 'bjorn.html'), 'text/html')
+        elif self.path == '/nrojb.html':
+            self.serve_file_gzipped(os.path.join(self.shared_data.webdir, 'nrojb.html'), 'text/html')
         elif self.path == '/loot.html':
             self.serve_file_gzipped(os.path.join(self.shared_data.webdir, 'loot.html'), 'text/html')
         elif self.path == '/credentials.html':
@@ -220,8 +220,8 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
             self.web_utils.reboot_system(self)
         elif self.path == '/shutdown':
             self.web_utils.shutdown_system(self)
-        elif self.path == '/restart_bjorn_service':
-            self.web_utils.restart_bjorn_service(self)
+        elif self.path == '/restart_service':
+            self.web_utils.restart_service(self)
         elif self.path == '/backup':
             self.web_utils.backup(self)
         elif self.path == '/restore':

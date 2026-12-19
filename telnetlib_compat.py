@@ -1,8 +1,8 @@
 """Minimal telnet client for Python 3.13, where the stdlib module is gone.
 
-Only the surface Bjorn uses is implemented: Telnet(host, port), read_until(),
+Only the surface nrojb uses is implemented: Telnet(host, port), read_until(),
 write(), expect() and close(). Telnet option negotiation (IAC sequences) is
-stripped instead of interpreted - Bjorn only logs in and runs shell commands,
+stripped instead of interpreted - nrojb only logs in and runs shell commands,
 so answering the negotiation is not needed.
 """
 

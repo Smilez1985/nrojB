@@ -1,5 +1,5 @@
 {
-    "__title_Bjorn__": "Settings",
+    "__title_nrojb__": "Settings",
     "manual_mode": false,
     "websrv": true,
     "web_increment ": false,
@@ -35,7 +35,7 @@
     "ai_stil": "openai",
     "ai_basis": "",
     "ai_modell": "",
-    "ai_key_env": "BJORN_AI_KEY",
+    "ai_key_env": "NROJB_AI_KEY",
     "ai_timeout_s": 20,
     "update_check_hours": 6,
     "attack_actions_enabled": false,
@@ -105,7 +105,7 @@
         "hack.txt"
     ],
     "steal_file_extensions": [
-        ".bjorn",
+        ".nrojb",
         ".hack",
         ".flag"
     ],

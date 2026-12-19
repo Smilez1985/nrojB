@@ -20,8 +20,8 @@ LIMIT_U="${2:-50}"
 TOP_KEEP=150          # so viele der echten Top-Treffer bleiben unveraendert
 SEED=20261201         # fester Startwert: derselbe Lauf zieht dieselbe Stichprobe
 
-BJORN_DIR="${BJORN_DIR:-/home/bjorn/Bjorn}"
-DICT="${BJORN_DIR}/data/input/dictionary"
+NROJB_DIR="${NROJB_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
+DICT="${NROJB_DIR}/data/input/dictionary"
 BASE="https://raw.githubusercontent.com/danielmiessler/SecLists/master"
 PASS_URL="$BASE/Passwords/Common-Credentials/Pwdb_top-100000.txt"
 USER_URL="$BASE/Usernames/cirt-default-usernames.txt"
@@ -64,15 +64,15 @@ grep -v '^[[:space:]]*$' "$TMP" | grep -v '^#' > "$DICT/users.full.txt"
 rm -f "$TMP"
 echo "   Quelle vollstaendig: $(wc -l < "$DICT/users.full.txt") Benutzer"
 
-# Der Dienst laeuft als bjorn; wer das Skript mit sudo aufruft, hinterlaesst
-# sonst root-Dateien mit 0600, die Bjorn nicht lesen kann.
-chown -R "${BJORN_OWNER:-bjorn}:${BJORN_OWNER:-bjorn}" "$DICT" 2>/dev/null || true
+# Der Dienst laeuft als nrojb; wer das Skript mit sudo aufruft, hinterlaesst
+# sonst root-Dateien mit 0600, die nrojb nicht lesen kann.
+chown -R "${NROJB_OWNER:-nrojb}:${NROJB_OWNER:-nrojb}" "$DICT" 2>/dev/null || true
 chmod 644 "$DICT"/*.txt "$DICT"/*.queue 2>/dev/null || true
 
 echo
 echo "== Erster Block (Rotation macht tools/next-batch.sh bei jedem Start)"
-BJORN_DIR="$BJORN_DIR" bash "$(dirname "$0")/next-batch.sh" "${LIMIT_P:-200}" "${LIMIT_U:-20}" || true
+NROJB_DIR="$NROJB_DIR" bash "$(dirname "$0")/next-batch.sh" "${LIMIT_P:-200}" "${LIMIT_U:-20}" || true
 echo
 echo "Dateien: $DICT"
 echo "  *.full.txt = ganze Listen, *.queue = was noch nicht dran war"
-echo "Zum Wirksamwerden:  sudo systemctl restart bjorn"
+echo "Zum Wirksamwerden:  sudo systemctl restart nrojb"

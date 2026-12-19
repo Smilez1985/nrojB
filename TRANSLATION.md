@@ -24,6 +24,14 @@ parts. The translation is a work item with a progress list, not a claim.
   `findings.html`.
 - **E-paper title**: the ancestor's word is drawn into its own plane and mirrored
   (it reads nrojb); counters and status text are untouched.
+- **Entry point and identifiers**: `Bjorn.py` -> `nrojb.py`, class `Nrojb`,
+  shared state `orch_status`, `status_text`, `status_detail`, `say_text`,
+  `status_image`, `app_instance`, `update_status_image`; web page
+  `nrojb.html` and route `/restart_service`; database `nrojb.db`; env variable
+  `NROJB_AI_KEY`; config title `__title_nrojb__`; default login user `nrojb`.
+  Deployment: unit `nrojb.service`, logrotate `nrojb`, user and directory
+  `nrojb`, installer `install/install-nrojb.sh` on branch `main`. The panel
+  title still draws the ancestor's word, mirrored.
 
 Convention from those two: a check module offers `probe(host, port, timeout)`
 returning a dict and `findings(result)` returning a list of
@@ -35,8 +43,9 @@ returning a dict and `findings(result)` returning a list of
   `portstate.py`, `parallel.py`, `cadence.py`, `shared.py` - their own German
   texts, identifiers and (in `webcheck.py`) result keys are still German.
 - Everything upstream brought: `actions/`, `display.py`, `orchestrator.py`,
-  `webapp.py`, `web/` - comments partly French, UI partly German, entry point
-  still `Bjorn.py` with class names carrying the old name.
+  `webapp.py`, `web/` - comments partly French, UI partly German.
+- `install_bjorn.sh`, `uninstall_bjorn.sh` - the upstream installers, still for
+  `/home/bjorn/Bjorn`; the nrojb installer is `install/install-nrojb.sh`.
 - `blaupause/design.md`, `roadmap.md`, `changelog.md` - English, but still
   written from the fork's point of view ("this fork", "upstream"). Needs the
   nrojb voice.

@@ -1,6 +1,6 @@
 # orchestrator.py
 # Description:
-# This file, orchestrator.py, is the heuristic Bjorn brain, and it is responsible for coordinating and executing various network scanning and offensive security actions 
+# This file, orchestrator.py, is the heuristic nrojb brain, and it is responsible for coordinating and executing various network scanning and offensive security actions 
 # It manages the loading and execution of actions, handles retries for failed and successful actions, 
 # and updates the status of the orchestrator.
 #
@@ -190,9 +190,9 @@ class Orchestrator:
             if kind.b_parent_action != aktion.action_name:
                 continue
             if self.execute_action(self.neue_aktion(kind), ip, ports, row, kind.action_name, current_data):
-                self.shared_data.bjornorch_status = kind.action_name
+                self.shared_data.orch_status = kind.action_name
                 break
-        self.shared_data.bjornorch_status = aktion.action_name
+        self.shared_data.orch_status = aktion.action_name
         return True
 
     def process_alive_ips(self, current_data):
@@ -220,7 +220,7 @@ class Orchestrator:
                 list(zeilen), lambda ip: self.host_aktion(action, zeilen[ip], current_data))
             if any(ergebnisse.values()):
                 any_action_executed = True
-                self.shared_data.bjornorch_status = action.action_name
+                self.shared_data.orch_status = action.action_name
 
         for child_action in self.actions:
             if not child_action.b_parent_action:
@@ -233,7 +233,7 @@ class Orchestrator:
                     if self.execute_action(self.neue_aktion(child_action), ip, ports, row,
                                            child_action.action_name, current_data):
                         any_action_executed = True
-                        self.shared_data.bjornorch_status = child_action.action_name
+                        self.shared_data.orch_status = child_action.action_name
                         break
 
         return any_action_executed
@@ -278,7 +278,7 @@ class Orchestrator:
 
         try:
             logger.info(f"Executing action {action.action_name} for {ip}:{action.port}")
-            self.shared_data.bjornstatustext2 = ip
+            self.shared_data.status_detail = ip
             result = action.execute(ip, str(action.port), row, action_key)
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             if result == 'success':
@@ -467,15 +467,15 @@ class Orchestrator:
     def run(self):
         """Run the orchestrator cycle to execute actions"""
         #Run the scanner a first time to get the initial data
-        self.shared_data.bjornorch_status = "NetworkScanner"
-        self.shared_data.bjornstatustext2 = "First scan..."
+        self.shared_data.orch_status = "NetworkScanner"
+        self.shared_data.status_detail = "First scan..."
         if self.network_scanner is None:
             # Ohne Scanner gibt es nichts zu tun; eine stille AttributeError
             # waere der schlechtere Ausgang.
             logger.error("Kein NetworkScanner geladen - Lauf nicht gestartet.")
             return
         self.network_scanner.scan()
-        self.shared_data.bjornstatustext2 = ""
+        self.shared_data.status_detail = ""
         while not self.shared_data.orchestrator_should_exit:
             current_data = self.shared_data.read_data()
             # Eigener Zeitplan, nicht an den Leerlauf gebunden.
@@ -509,14 +509,14 @@ class Orchestrator:
                             if self.execute_action(action, ip, ports, row, action_key, current_data):
                                 action_executed_status = action_key
                                 any_action_executed = True
-                                self.shared_data.bjornorch_status = action_executed_status
+                                self.shared_data.orch_status = action_executed_status
 
                                 for child_action in self.actions:
                                     if child_action.b_parent_action == action_key:
                                         with self.semaphore:
                                             if self.execute_action(child_action, ip, ports, row, child_action.action_name, current_data):
                                                 action_executed_status = child_action.action_name
-                                                self.shared_data.bjornorch_status = action_executed_status
+                                                self.shared_data.orch_status = action_executed_status
                                                 break
                                 break
 
@@ -529,18 +529,18 @@ class Orchestrator:
                             if self.execute_action(child_action, ip, ports, row, action_key, current_data):
                                 action_executed_status = child_action.action_name
                                 any_action_executed = True
-                                self.shared_data.bjornorch_status = action_executed_status
+                                self.shared_data.orch_status = action_executed_status
                                 break
 
             self.shared_data.write_data(current_data)
 
 
             if not any_action_executed:
-                self.shared_data.bjornorch_status = "IDLE"
-                self.shared_data.bjornstatustext2 = ""
+                self.shared_data.orch_status = "IDLE"
+                self.shared_data.status_detail = ""
                 logger.info("No available targets. Running network scan...")
                 if self.network_scanner:
-                    self.shared_data.bjornorch_status = "NetworkScanner"
+                    self.shared_data.orch_status = "NetworkScanner"
                     self.network_scanner.scan()
                      # Relire les données mises à jour après le scan
                     current_data = self.shared_data.read_data()
@@ -567,8 +567,8 @@ class Orchestrator:
                         if self.shared_data.orchestrator_should_exit:
                             break
                         remaining_time = (idle_end_time - datetime.now()).seconds
-                        self.shared_data.bjornorch_status = "IDLE"
-                        self.shared_data.bjornstatustext2 = ""
+                        self.shared_data.orch_status = "IDLE"
+                        self.shared_data.status_detail = ""
                         if letzte_meldung != remaining_time // 60:
                             letzte_meldung = remaining_time // 60
                             logger.info(f"Keine neuen Ziele, naechster Scan in {remaining_time // 60 + 1} min")

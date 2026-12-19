@@ -158,7 +158,7 @@ def _holen(host, port, mit_tls, timeout):
     else:
         klient = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
-        klient.request("GET", "/", headers={"User-Agent": "Bjorn-Scanner (nicht-invasiv)"})
+        klient.request("GET", "/", headers={"User-Agent": "nrojb-Scanner (nicht-invasiv)"})
         antwort = klient.getresponse()
         roh = antwort.read(MAX_ANTWORT)
         return (antwort.status, dict(antwort.getheaders()),

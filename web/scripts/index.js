@@ -146,7 +146,7 @@ function loadDropdown() {
                 <button type="button" onclick="reboot_system()">Reboot</button>
                 <button type="button" onclick="disconnect_wifi()">Disconnect Wi-Fi</button>
                 <button type="button" onclick="shutdown_system()">Shutdown</button>
-                <button type="button" onclick="restart_bjorn_service()">Restart Bjorn Service</button>
+                <button type="button" onclick="restart_service()">Restart nrojb Service</button>
                 <button type="button" onclick="backup_data()">Backup</button>
                 <button type="button" onclick="restore_data()">Restore</button>
                 <button type="button" onclick="stop_orchestrator()">Stop Orchestrator</button>
@@ -158,25 +158,25 @@ function loadDropdown() {
     document.getElementById('dropdown-container').innerHTML = dropdownContent;
 }
 
-function loadBjornDropdown() {
-    const bjornDropdownContent = `
-        <div class="dropdown bjorn-dropdown">
-            <button type="button" class="toolbar-button" onclick="toggleBjornDropdown()" data-open="false">
-                <img src="/web/images/bjorn_icon.png" alt="Icon_bjorn" style="height: 50px;">
+function loadNrojbDropdown() {
+    const nrojbDropdownContent = `
+        <div class="dropdown nrojb-dropdown">
+            <button type="button" class="toolbar-button" onclick="toggleNrojbDropdown()" data-open="false">
+                <img src="/web/images/nrojb_icon.png" alt="Icon_nrojb" style="height: 50px;">
             </button>
             <div class="dropdown-content">
-                <img id="screenImage_Home"  onclick="window.location.href='/bjorn.html'" src="screen.png" alt="Bjorn" style="width: 100%;">
+                <img id="screenImage_Home"  onclick="window.location.href='/nrojb.html'" src="screen.png" alt="nrojb" style="width: 100%;">
             </div>
         </div>
     `;
-    document.getElementById('bjorn-dropdown-container').innerHTML = bjornDropdownContent;
-    startLiveview(); // Start live view when Bjorn dropdown is loaded
+    document.getElementById('nrojb-dropdown-container').innerHTML = nrojbDropdownContent;
+    startLiveview(); // Start live view when nrojb dropdown is loaded
 }
 
 // Call the function to load the dropdowns when the DOM is loaded
 document.addEventListener('DOMContentLoaded', () => {
     loadDropdown();
-    loadBjornDropdown();
+    loadNrojbDropdown();
 });
 
 
@@ -208,8 +208,8 @@ function shutdown_system() {
         .catch(error => alert('Failed to shutdown: ' + error.message));
 }
 
-function restart_bjorn_service() {
-    fetch('/restart_bjorn_service', { method: 'POST' })
+function restart_service() {
+    fetch('/restart_service', { method: 'POST' })
         .then(response => response.json())
         .then(data => alert(data.message))
         .catch(error => alert('Failed to restart service: ' + error.message));
@@ -339,10 +339,10 @@ function stopLiveview() {
     clearInterval(intervalId);
 }
 
-// Dropdown toggle logic for Bjorn
-function toggleBjornDropdown() {
-    const dropdown = document.querySelector('.bjorn-dropdown');
-    const button = document.querySelector('.bjorn-button');
+// Dropdown toggle logic for nrojb
+function toggleNrojbDropdown() {
+    const dropdown = document.querySelector('.nrojb-dropdown');
+    const button = document.querySelector('.nrojb-button');
     const isOpen = button.getAttribute('data-open') === 'true';
 
     if (isOpen) {
@@ -356,20 +356,20 @@ function toggleBjornDropdown() {
     }
 }
 
-function closeBjornDropdownIfOpen(event) {
-    const dropdown = document.querySelector('.bjorn-dropdown');
-    const button = document.querySelector('.bjorn-button');
+function closeNrojbDropdownIfOpen(event) {
+    const dropdown = document.querySelector('.nrojb-dropdown');
+    const button = document.querySelector('.nrojb-button');
     const isOpen = button.getAttribute('data-open') === 'true';
 
-    if (!event.target.closest('.bjorn-dropdown') && isOpen) {
+    if (!event.target.closest('.nrojb-dropdown') && isOpen) {
         dropdown.classList.remove('show');
         button.setAttribute('data-open', 'false');
         stopLiveview(); // Stop image refresh when closing
     }
 }
 
-document.addEventListener('click', closeBjornDropdownIfOpen);
-document.addEventListener('touchstart', closeBjornDropdownIfOpen);
+document.addEventListener('click', closeNrojbDropdownIfOpen);
+document.addEventListener('touchstart', closeNrojbDropdownIfOpen);
 
 // Existing logic for Actions dropdown
 function toggleDropdown() {

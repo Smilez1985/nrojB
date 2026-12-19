@@ -1,12 +1,12 @@
 """
 zombify_ssh.py - Turn a host with working credentials into a tracked zombie.
 
-A "zombie" in Bjorn is a host you hold credentials for. This action records it:
+A "zombie" in nrojb is a host you hold credentials for. This action records it:
 it drops a small marker file on the host and writes one file per host into
 data/output/zombies/, which is exactly what the counter on the display counts.
 
 Deliberately NOT a backdoor: no persistence, no tunnel, no remote control. The
-marker is a timestamped line in ~/.bjorn_zombie and nothing else - it shows
+marker is a timestamped line in ~/.nrojb_zombie and nothing else - it shows
 whether the access still works, and it disappears with the user's home.
 """
 
@@ -28,7 +28,7 @@ b_status = "zombify_ssh"
 b_parent = "SSHBruteforce"
 b_port = 22
 
-MARKER = "~/.bjorn_zombie"
+MARKER = "~/.nrojb_zombie"
 
 
 class ZombifySSH:
@@ -65,7 +65,7 @@ class ZombifySSH:
         try:
             stamp = datetime.now().isoformat(timespec="seconds")
             command = (
-                f'printf "%s via bjorn\\n" "{stamp}" >> {MARKER}; '
+                f'printf "%s via nrojb\\n" "{stamp}" >> {MARKER}; '
                 f'hostname 2>/dev/null || uname -n'
             )
             _, stdout, _ = client.exec_command(command, timeout=10)

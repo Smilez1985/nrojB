@@ -17,8 +17,8 @@ set -euo pipefail
 
 BATCH_P="${1:-${BATCH_P:-200}}"
 BATCH_U="${2:-${BATCH_U:-20}}"
-BJORN_DIR="${BJORN_DIR:-/home/bjorn/Bjorn}"
-DICT="${BJORN_DIR}/data/input/dictionary"
+NROJB_DIR="${NROJB_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
+DICT="${NROJB_DIR}/data/input/dictionary"
 
 [ -s "$DICT/passwords.full.txt" ] || { echo "passwords.full.txt fehlt - erst tools/fetch-wordlists.sh laufen lassen" >&2; exit 1; }
 

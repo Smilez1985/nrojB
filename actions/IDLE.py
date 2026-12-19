@@ -1,4 +1,4 @@
-#Test script to add more actions to  BJORN 
+#Test script to add more actions to  nrojb 
 
 from rich.console import Console
 

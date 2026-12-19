@@ -34,7 +34,7 @@ VORGABEN = {
     "ai_stil": "openai",          # openai | anthropic
     "ai_basis": "",               # z. B. http://192.0.2.10:11434/v1
     "ai_modell": "",
-    "ai_key_env": "BJORN_AI_KEY",
+    "ai_key_env": "NROJB_AI_KEY",
     "ai_timeout_s": 20,
 }
 
