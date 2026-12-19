@@ -13,6 +13,15 @@ network, not a software exploit.
 Only the `SecurityMode` field of the answer is read:
     bit 0  signing is supported
     bit 1  signing is required
+
+A second, separate NEGOTIATE asks a different question: is SMBv1 accepted?
+It offers exactly one dialect, "NT LM 0.12", in the old SMB1 packet format - an
+answer names the accepted dialect or refuses. Still no login, no share, no
+write: the same first packet every old client sends.
+
+What is NOT measured here: whether an SMB1 login would succeed, whether guest
+login is allowed for a share, and which shares exist. Those need a session and
+belong to the tool list in the design section 9b, not to this check.
 """
 
 import socket
@@ -102,29 +111,108 @@ def parse_answer(raw):
     return result
 
 
+def _negotiate_packet_smb1():
+    """An SMB1-NEGOTIATE with exactly one dialect: "NT LM 0.12"."""
+    header = bytearray(32)
+    header[0:4] = b"\xffSMB"
+    header[4] = 0x72                        # SMB_COM_NEGOTIATE
+    struct.pack_into("<I", header, 5, 0)    # Status: success
+    header[9] = 0x18                        # flags: canonical paths
+    struct.pack_into("<H", header, 26, 0xFEFF)  # PID
+    dialect = b"\x02NT LM 0.12\x00"         # buffer format: 0x02, name, NUL
+    body = bytes([0]) + struct.pack("<H", len(dialect)) + dialect
+    payload = bytes(header) + body
+    return b"\x00" + len(payload).to_bytes(3, "big") + payload
+
+
+def parse_smb1_answer(raw):
+    """Read an SMB1-NEGOTIATE answer: did the server accept "NT LM 0.12"?"""
+    result = {"accepted": None, "dialect_index": None, "error": ""}
+    if not raw or len(raw) < 4 + 32 + 3:
+        result["error"] = "answer too short"
+        return result
+    length = int.from_bytes(raw[1:4], "big")
+    if length + 4 > len(raw):
+        result["error"] = f"answer incomplete ({len(raw)} of {length + 4})"
+        return result
+    payload = raw[4:]
+    if payload[0:4] == b"\xfeSMB":
+        result["accepted"] = False
+        result["error"] = "server answered SMB2"
+        return result
+    if payload[0:4] != b"\xffSMB":
+        result["error"] = "not an SMB1 answer"
+        return result
+    status = struct.unpack_from("<I", payload, 5)[0]
+    if status != 0:
+        result["accepted"] = False
+        result["error"] = f"SMB1 status 0x{status:08x}"
+        return result
+    word_count = payload[32]
+    if word_count < 1:
+        result["accepted"] = False
+        result["error"] = "SMB1 answer without parameters"
+        return result
+    dialect_index = struct.unpack_from("<H", payload, 33)[0]
+    result["dialect_index"] = dialect_index
+    if dialect_index == 0xFFFF:
+        result["accepted"] = False
+        result["error"] = "no offered dialect accepted"
+        return result
+    result["accepted"] = True
+    return result
+
+
+def _read_message(connection):
+    """Read one NetBIOS-framed message: header first, then exactly its length."""
+    raw = b""
+    while len(raw) < 4:
+        piece = connection.recv(4 - len(raw))
+        if not piece:
+            break
+        raw += piece
+    if len(raw) == 4:
+        expected = int.from_bytes(raw[1:4], "big") + 4
+        while len(raw) < expected:
+            piece = connection.recv(min(65536, expected - len(raw)))
+            if not piece:
+                break
+            raw += piece
+    return raw
+
+
+def probe_smb1(host, port=STANDARD_PORT, timeout=4):
+    """Ask the server whether it accepts SMBv1. Never raises."""
+    result = {"smb1": None, "error": ""}
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as connection:
+            connection.sendall(_negotiate_packet_smb1())
+            raw = _read_message(connection)
+    except (socket.timeout, TimeoutError):
+        result["error"] = "timeout"
+        return result
+    except OSError as error:
+        result["error"] = str(error)[:80]
+        return result
+    except Exception as error:            # noqa: BLE001 - never crash
+        result["error"] = str(error)[:80]
+        return result
+    read = parse_smb1_answer(raw)
+    if read["accepted"] is not None:
+        result["smb1"] = read["accepted"]
+    result["error"] = read.get("error", "")
+    return result
+
+
 def probe(host, port=STANDARD_PORT, timeout=4):
     """Negotiate SMB and read the signing flag. Never raises."""
     result = {"host": host, "port": port, "reachable": False, "error": "",
-              "security_mode": None, "signing": "unknown", "dialect": None}
+              "security_mode": None, "signing": "unknown", "dialect": None,
+              "smb1": None}
     try:
         with socket.create_connection((host, port), timeout=timeout) as connection:
             connection.sendall(_negotiate_packet())
-            # TCP delivers what is there right now: read the NetBIOS header
-            # first, then exactly the announced length - a single recv() was
-            # too short.
-            raw = b""
-            while len(raw) < 4:
-                piece = connection.recv(4 - len(raw))
-                if not piece:
-                    break
-                raw += piece
-            if len(raw) == 4:
-                expected = int.from_bytes(raw[1:4], "big") + 4
-                while len(raw) < expected:
-                    piece = connection.recv(min(65536, expected - len(raw)))
-                    if not piece:
-                        break
-                    raw += piece
+            raw = _read_message(connection)
     except (socket.timeout, TimeoutError):
         result["error"] = "timeout"
         return result
@@ -138,6 +226,8 @@ def probe(host, port=STANDARD_PORT, timeout=4):
     read = parse_answer(raw)
     result.update(read)
     result["reachable"] = not read.get("error")
+    if result["reachable"]:
+        result["smb1"] = probe_smb1(host, port, timeout).get("smb1")
     return result
 
 
@@ -148,14 +238,32 @@ def findings(result):
         return []
     signing = result.get("signing")
     if signing == "required":
-        return [{"check": "smb", "severity": "ok",
-                 "text": "SMB requires signing - NTLM relay is ruled out by that."}]
-    if signing == "possible":
-        return [{"check": "smb", "severity": "notice",
-                 "text": ("SMB can sign but does not require it. A device in the "
-                          "network can step in between and take over logins (NTLM "
-                          "relay). Since Windows 11 24H2 signing is mandatory - this "
-                          "server falls behind that.")}]
-    return [{"check": "smb", "severity": "high",
-             "text": ("SMB cannot sign at all. Logins to this share can be "
-                      "intercepted and reused in the network.")}]
+        lines = [{"check": "smb", "severity": "ok",
+                  "text": "SMB requires signing - NTLM relay is ruled out by that."}]
+    elif signing == "possible":
+        lines = [{"check": "smb", "severity": "notice",
+                  "text": ("SMB can sign but does not require it. A device in the "
+                           "network can step in between and take over logins (NTLM "
+                           "relay). Since Windows 11 24H2 signing is mandatory - this "
+                           "server falls behind that.")}]
+    else:
+        lines = [{"check": "smb", "severity": "high",
+                  "text": ("SMB cannot sign at all. Logins to this share can be "
+                           "intercepted and reused in the network.")}]
+    if "smb1" in result:
+        if result["smb1"] is True:
+            lines.append({"check": "smb", "severity": "notice",
+                          "text": ("SMBv1 (dialect NT LM 0.12) is accepted. SMBv1 "
+                                   "cannot negotiate signing and is the protocol of "
+                                   "WannaCry and other worms; where no device needs "
+                                   "it, switch it off (Samba: "
+                                   "'server min protocol = SMB2').")})
+        elif result["smb1"] is False:
+            lines.append({"check": "smb", "severity": "ok",
+                          "text": ("SMBv1 is not accepted - the server refused the "
+                                   "NT LM 0.12 dialect.")})
+        else:
+            lines.append({"check": "smb", "severity": "notice",
+                          "text": ("SMBv1 acceptance could not be determined: the "
+                                   "SMB1 negotiate stayed unanswered or unreadable.")})
+    return lines

@@ -20,8 +20,10 @@ full of `[x]` claims "nothing open" after a year and is wrong.
       Twelve hosts answer on :80, five on :443, two on :445, four on :53 - and none
       of them is assessed. The scanner knows versions, not configurations.
       Order by what this network actually has:
-      1. **SMB beyond signing**: SMB1 accepted, guest access. Signing is measured
-         since 05.12.2026; the other two are one more negotiate field each.
+      1. **SMB beyond signing**: signing and SMBv1 acceptance are measured
+         (two negotiates, see design 9b). Missing: guest access. That needs a
+         session setup with a tree connect - `smbclient` or nmap's
+         `smb-enum-shares`, intrusive class; decide with the owner first.
       2. **Discovery beyond nmap**: mDNS/SSDP (Matter 5540, Home Assistant, MQTT,
          Ollama 11434, Docker 2375) - services nmap never sees without a port list.
       3. **SSH hardening** (5 hosts): KEX/MAC algorithms and strict-kex, separate

@@ -517,6 +517,30 @@ Two rules, the same as everywhere else here:
   and `nip.io` being resolvable — where a blocklist eats them, the field says
   `unbekannt` rather than `ok`.
 
+### SMB: two negotiates, and what they cannot say
+
+Two first packets, both the ones every client sends before any account is in
+play, on separate connections:
+
+- **SMB2 negotiate** with the common dialects. The `SecurityMode` field says
+  whether the server can sign and whether it requires it: `required`, `possible`,
+  `none`. Nothing more is read from it.
+- **SMB1 negotiate** with exactly one dialect: `NT LM 0.12`. A server
+  answers with that dialect index if it accepts SMBv1, answers `0xFFFF` or an
+  error status if it does not. No login, no share, no write.
+
+The verdicts stay apart: no signing is `high` (NTLM relay is the realistic
+attack in a home network), signing merely possible is `notice`, a refused
+SMBv1 is `ok`, and an accepted SMBv1 is a `notice` - the protocol cannot
+negotiate signing and is the transport of WannaCry and other worms, but
+reaching a share still needs a session.
+
+**Not measured here, on purpose:** whether a guest login succeeds and which
+shares exist. Both need a session setup and a tree connect; the design puts
+them under the tools in section 9b (`smbclient`, `smb-enum-shares` of the
+`intrusive` class). An unanswered SMB1 probe is written as "not determined" -
+silence is not `ok`.
+
 ### Tools we use — and the ones we refuse
 
 Writing every protocol ourselves was right for SMB: a negotiate is 40 bytes,

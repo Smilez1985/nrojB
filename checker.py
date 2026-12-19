@@ -103,7 +103,8 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
                            "text": zeile["text"],
                            "measured": {"dialect": ergebnis.get("dialect"),
                                         "signing": ergebnis.get("signing"),
-                                        "security_mode": ergebnis.get("security_mode")}})
+                                        "security_mode": ergebnis.get("security_mode"),
+                                        "smb1": ergebnis.get("smb1")}})
 
     if not nur_web and DNS_PORT in offen:
         ergebnis = dnscheck.probe(ip, timeout=timeout)
