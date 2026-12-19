@@ -20,13 +20,9 @@ full of `[x]` claims "nothing open" after a year and is wrong.
       Twelve hosts answer on :80, five on :443, two on :445, four on :53 - and none
       of them is assessed. The scanner knows versions, not configurations.
       Order by what this network actually has:
-      1. **SMB beyond signing**: signing and SMBv1 acceptance are measured
-         (two negotiates, see design 9b). Missing: guest access. That needs a
-         session setup with a tree connect - `smbclient` or nmap's
-         `smb-enum-shares`, intrusive class; decide with the owner first.
-      2. **Discovery beyond nmap**: mDNS/SSDP (Matter 5540, Home Assistant, MQTT,
+      1. **Discovery beyond nmap**: mDNS/SSDP (Matter 5540, Home Assistant, MQTT,
          Ollama 11434, Docker 2375) - services nmap never sees without a port list.
-      3. **SSH hardening** (5 hosts): KEX/MAC algorithms and strict-kex, separate
+      2. **SSH hardening** (5 hosts): KEX/MAC algorithms and strict-kex, separate
          from the version. Terrapin and regreSSHion showed both matter.
       Every check stays non-invasive: handshake, header, negotiation. No login, no
       exploit, no write.
@@ -40,12 +36,12 @@ full of `[x]` claims "nothing open" after a year and is wrong.
       loud instead of skipped.
 
 - [ ] **Small tools for what we cannot measure ourselves**
-      `delv` now gives the second opinion in `dnscheck` where the two DNSSEC
-      probes disagree, and a missing tool is named in the finding. Still open:
-      `ssh-audit`, `avahi-utils` (mDNS), `snmp` (port 161 is open and unlooked),
-      `mosquitto-clients`, `arp-scan`, `smbclient` for guest access (intrusive,
-      needs the owner's yes first). Next step: `dnscheck` reports through `delv`
-      on the device and `ssh-audit` checks the SSH servers.
+      `delv` gives the second opinion in `dnscheck` where the two DNSSEC probes
+      disagree, and `smbguest.py` reads the guest login through `smbclient`
+      (allowed by the owner 19.12.2026, list only). Still open: `ssh-audit`,
+      `avahi-utils` (mDNS), `snmp` (port 161 is open and unlooked),
+      `mosquitto-clients`, `arp-scan`. Next step: `delv` and `smbclient` runs
+      on the device, then `ssh-audit` for the SSH servers.
 
 - [ ] **Close the gap on the device, not describe it**
       `uuo` says a run was fine while a daemon keeps the old library in memory.

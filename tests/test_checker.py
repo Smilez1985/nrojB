@@ -32,7 +32,7 @@ def pruefe(bedingung, text):
 class Zaehler:
     """Ersatz fuer smbcheck/webcheck: zaehlt Aufrufe, gibt feste Antworten."""
 
-    def __init__(self, smb=None, web=None, dns=None, ssh=None):
+    def __init__(self, smb=None, web=None, dns=None, ssh=None, guest=None):
         self.smb_aufrufe, self.web_aufrufe, self.dns_aufrufe = [], [], []
         self.ssh_aufrufe = []
         self.ssh_antwort = ssh or {"host": "x", "port": 22, "reachable": True,
@@ -52,6 +52,9 @@ class Zaehler:
                                               "linklocal": "filtered"}}
         self.smb_antwort = smb or {"reachable": True, "signing": "possible",
                                    "dialect": "3.0.2", "security_mode": 1}
+        self.guest_aufrufe = []
+        self.guest_antwort = guest or {"tool": True, "guest": False, "shares": [],
+                                       "error": "anonymous session refused"}
         self.web_antwort = web or {"host": "x", "port": 80, "erreichbar": True,
                                    "tls": None, "http": {"status": 200, "titel": "Test",
                                                          "anzeige": True,
@@ -71,6 +74,10 @@ class Zaehler:
         self.ssh_aufrufe.append((host, port))
         return json.loads(json.dumps(self.ssh_antwort))
 
+    def guest(self, host, port=445, timeout=8, binary=None):
+        self.guest_aufrufe.append((host, port))
+        return json.loads(json.dumps(self.guest_antwort))
+
     def dns(self, host, port=53, timeout=4):
         self.dns_aufrufe.append((host, port))
         antwort = json.loads(json.dumps(self.dns_antwort))
@@ -80,6 +87,7 @@ class Zaehler:
 
 def mit_ersatz(zaehler):
     checker.smbcheck.probe = zaehler.smb
+    checker.smbguest.probe = zaehler.guest
     checker.webcheck.pruefe = zaehler.web
     checker.dnscheck.probe = zaehler.dns
     checker.nsecheck.probe = zaehler.ssh
@@ -137,8 +145,8 @@ def test_nur_wo_der_port_offen_ist():
 
     zeilen = checker.pruefe_host("192.0.2.10", ["445"])
     fehler += pruefe([a[1] for a in zaehler.smb_aufrufe] == [445], "445 wird geprueft")
-    fehler += pruefe(len(zeilen) == 1 and zeilen[0]["check"] == "smb",
-                     "und liefert eine SMB-Zeile")
+    fehler += pruefe([z["check"] for z in zeilen] == ["smb", "guest"],
+                     f"und liefert eine SMB- und eine Gast-Zeile (war: {[z['check'] for z in zeilen]})")
     return fehler
 
 
@@ -231,6 +239,24 @@ def test_bericht_hat_eine_eigene_sektion():
     return fehler
 
 
+def test_gastzugriff_landet_als_eigene_zeile():
+    """smbclient's answer becomes a 'guest' row with the measured block."""
+    fehler = 0
+    zaehler = Zaehler(guest={"tool": True, "guest": True, "shares": ["backup"],
+                             "error": ""})
+    mit_ersatz(zaehler)
+    zeilen = checker.pruefe_host("192.0.2.15", ["445"])
+    gast = [z for z in zeilen if z["check"] == "guest"]
+    fehler += pruefe(len(gast) == 1 and gast[0]["severity"] == "notice",
+                     f"one guest row as notice (war: {gast})")
+    fehler += pruefe(bool(gast) and gast[0]["measured"].get("guest") is True
+                     and gast[0]["measured"].get("shares") == ["backup"],
+                     "measured carries the verdict and the share names")
+    fehler += pruefe([a[0] for a in zaehler.guest_aufrufe] == ["192.0.2.15"],
+                     "smbguest was asked for this host")
+    return fehler
+
+
 def test_verdrahtung():
     fehler = 0
     with open(os.path.join(WURZEL, "orchestrator.py"), encoding="utf-8") as datei:
@@ -252,7 +278,8 @@ def main():
                  test_ssh_wird_nach_den_algorithmen_gefragt,
                  test_dns_wird_geprueft,
                  test_ablage_ist_atomar_und_altert,
-                 test_bericht_hat_eine_eigene_sektion, test_verdrahtung):
+                 test_bericht_hat_eine_eigene_sektion,
+                 test_gastzugriff_landet_als_eigene_zeile, test_verdrahtung):
         print(f"\n{test.__name__} - {(test.__doc__ or '').strip()}")
         fehler += test()
     print(f"\nBilanz: {'alles gruen' if not fehler else f'{fehler} Fehler'}")

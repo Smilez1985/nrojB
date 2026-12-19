@@ -24,6 +24,7 @@ from datetime import datetime
 import dnscheck
 import nsecheck
 import smbcheck
+import smbguest
 import webcheck
 
 HIER = os.path.dirname(os.path.abspath(__file__))
@@ -105,6 +106,15 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
                                         "signing": ergebnis.get("signing"),
                                         "security_mode": ergebnis.get("security_mode"),
                                         "smb1": ergebnis.get("smb1")}})
+        if ergebnis.get("reachable"):
+            gast = smbguest.probe(ip, timeout=max(8, timeout * 2))
+            for zeile in smbguest.findings(gast):
+                zeilen.append({"ip": ip, "target": f"{ip}:{SMB_PORT}",
+                               "check": zeile["check"], "severity": zeile["severity"],
+                               "text": zeile["text"],
+                               "measured": {"guest": gast.get("guest"),
+                                            "shares": gast.get("shares"),
+                                            "tool": gast.get("tool")}})
 
     if not nur_web and DNS_PORT in offen:
         ergebnis = dnscheck.probe(ip, timeout=timeout)

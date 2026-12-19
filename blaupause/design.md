@@ -546,11 +546,19 @@ SMBv1 is `ok`, and an accepted SMBv1 is a `notice` - the protocol cannot
 negotiate signing and is the transport of WannaCry and other worms, but
 reaching a share still needs a session.
 
-**Not measured here, on purpose:** whether a guest login succeeds and which
-shares exist. Both need a session setup and a tree connect; the design puts
-them under the tools in section 9b (`smbclient`, `smb-enum-shares` of the
-`intrusive` class). An unanswered SMB1 probe is written as "not determined" -
-silence is not `ok`.
+**Guest login: a session, so it needs a decision.** Whether anonymous guest
+login is accepted cannot be read from a negotiate - it needs a session setup
+and a share list request. That is one step past "handshake only", so the owner
+allowed it explicitly on 19.12.2026 as a read-only exception: `smbguest.py`
+runs `smbclient -N -g -L //<host>` (no password, grepable list) and reads the
+exit code and the share lines. Accepted -> `notice` with the share names;
+refused -> `ok`; nothing determined (network error, timeout) -> `notice`; a
+missing `smbclient` is named in the finding, never skipped.
+
+**Not measured, on purpose:** whether a share can actually be read or
+written. No file is opened, listed or written - the check stops at the list.
+An unanswered SMB1 or guest probe is written as "not determined"; silence is
+not `ok`.
 
 ### Tools we use — and the ones we refuse
 
