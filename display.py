@@ -432,11 +432,11 @@ class Display:
                     (self.shared_data.vuln, (int(86 * self.scale_factor_x), int(22 * self.scale_factor_y)), (int(106 * self.scale_factor_x), int(22 * self.scale_factor_y)), str(self.shared_data.vulnnbr)),
                     (self.shared_data.cred, (int(8 * self.scale_factor_x), int(41 * self.scale_factor_y)), (int(28 * self.scale_factor_x), int(41 * self.scale_factor_y)), str(self.shared_data.crednbr)),
                     (self.shared_data.money, (int(3 * self.scale_factor_x), int(172 * self.scale_factor_y)), (int(3 * self.scale_factor_x), int(192 * self.scale_factor_y)), str(self.shared_data.coinnbr)),
-                    (self.shared_data.level, (int(2 * self.scale_factor_x), int(217 * self.scale_factor_y)), (int(4 * self.scale_factor_x), int(237 * self.scale_factor_y)), str(self.shared_data.levelnbr)),
+                    (self.shared_data.level, (int(2 * self.scale_factor_x), int(205 * self.scale_factor_y)), (int(4 * self.scale_factor_x), int(225 * self.scale_factor_y)), str(self.shared_data.levelnbr)),
                     (self.shared_data.zombie, (int(47 * self.scale_factor_x), int(41 * self.scale_factor_y)), (int(67 * self.scale_factor_x), int(41 * self.scale_factor_y)), str(self.shared_data.zombiesnbr)),
-                    (self.shared_data.networkkb, (int(102 * self.scale_factor_x), int(190 * self.scale_factor_y)), (int(102 * self.scale_factor_x), int(208 * self.scale_factor_y)), str(self.shared_data.networkkbnbr)),
+                    (self.shared_data.networkkb, (int(102 * self.scale_factor_x), int(178 * self.scale_factor_y)), (int(102 * self.scale_factor_x), int(196 * self.scale_factor_y)), str(self.shared_data.networkkbnbr)),
                     (self.shared_data.data, (int(86 * self.scale_factor_x), int(41 * self.scale_factor_y)), (int(106 * self.scale_factor_x), int(41 * self.scale_factor_y)), str(self.shared_data.datanbr)),
-                    (self.shared_data.attacks, (int(100 * self.scale_factor_x), int(218 * self.scale_factor_y)), (int(102 * self.scale_factor_x), int(237 * self.scale_factor_y)), str(self.shared_data.attacksnbr)),
+                    (self.shared_data.attacks, (int(100 * self.scale_factor_x), int(208 * self.scale_factor_y)), (int(102 * self.scale_factor_x), int(226 * self.scale_factor_y)), str(self.shared_data.attacksnbr)),
                 ]
 
                 for idx, (img, img_pos, text_pos, text) in enumerate(stats):
@@ -464,7 +464,11 @@ class Display:
                 y_text = int(90 * self.scale_factor_y)
 
                 if self.main_image is not None:
-                    image.paste(self.main_image, (self.shared_data.x_center1, self.shared_data.y_bottom1))
+                    bild = self.main_image
+                    groesse = getattr(self.shared_data, "avatar_size", None)
+                    if groesse and bild.size != (groesse, groesse):
+                        bild = bild.resize((groesse, groesse))
+                    image.paste(bild, (self.shared_data.x_center1, self.shared_data.y_bottom1))
                 else:
                     logger.error("Main image not found in shared_data.")
 

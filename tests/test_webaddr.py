@@ -45,6 +45,10 @@ def test_wiring():
     failures += check("from webaddr import WEB_PORT" in webapp
                       and "port=WEB_PORT" in webapp,
                       "the web server uses the same port constant")
+    failures += check("avatar_size" in display and "bild.resize((groesse, groesse))" in display,
+                      "the avatar is scaled to the reserved height")
+    failures += check("int(237 * self.scale_factor_y)" not in display,
+                      "no counter text is drawn in the URL line")
     return failures
 
 

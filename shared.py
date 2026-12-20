@@ -687,9 +687,15 @@ class SharedData:
                     logger.info(f"Loaded {len(images)} images for status {status}.")
 
 
-            """Calculate the position of the nrojb image on the screen to center it"""
-            self.x_center1 = (self.width - self.center_ref.width) // 2
-            self.y_bottom1 = self.height - self.center_ref.height
+            """Calculate the position of the nrojb avatar. The bottom line of
+            the panel carries the web address (display.py, webaddr.py): the
+            avatar is scaled down a few pixels and ends above that line."""
+            self.bottom_line_height = 15
+            _oben = self.height - self.center_ref.height
+            _unten = self.height - self.bottom_line_height
+            self.avatar_size = min(self.center_ref.width, max(1, _unten - _oben))
+            self.x_center1 = (self.width - self.avatar_size) // 2
+            self.y_bottom1 = _unten - self.avatar_size
 
         except Exception as e:
             logger.error(f"Error loading images: {e}")

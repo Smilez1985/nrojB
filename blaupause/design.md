@@ -347,7 +347,10 @@ no advice at all.
   The bottom line of the panel carries the web address
   (`http://<own IPv4>:8000`), so whoever stands in front of the device knows
   where to read the findings; the address is re-read every minute and is part
-  of the frame signature, so a changed IP redraws the panel.
+  of the frame signature, so a changed IP redraws the panel. Nothing else is
+  drawn in that line: the avatar scales down (`avatar_size`, 63 px instead of
+  78) and ends above it, and the two bottom counters moved up so the address
+  stays readable.
 
 ### Why there is no local AI
 
