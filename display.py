@@ -28,6 +28,7 @@ try:
 except Exception:  # ein fehlender Tipp darf die Anzeige nie verhindern
     tipps = None  
 from comment import Commentaireia
+import webaddr
 from logger import Logger
 import subprocess  
 
@@ -55,6 +56,8 @@ class Display:
         # 1 Minute bis 1 Tag; kleiner waere Flackern, groesser waere Stillstand.
         self.min_redraw_interval = max(60.0, min(86400.0, minutes * 60.0))
         self.last_tipp = None      # ein neuer Tipp darf die Bremse umgehen
+        self._web_addr = None      # Adresse der Web-Oberflaeche, s. web_address()
+        self._web_addr_zeit = 0.0
         self.screen_reversed = self.shared_data.screen_reversed
         self.web_screen_reversed = self.shared_data.web_screen_reversed
 
@@ -241,8 +244,24 @@ class Display:
     SIGNATURE_FIELDS = (
         "targetnbr", "portnbr", "vulnnbr", "crednbr", "coinnbr", "levelnbr",
         "zombiesnbr", "networkkbnbr", "datanbr", "attacksnbr",
-        "status1", "status2", "kommentar", "modus", "wlan", "pan", "usb",
+        "status1", "status2", "kommentar", "modus", "wlan", "pan", "usb", "web",
     )
+
+    def web_address(self):
+        """Adresse der Web-Oberflaeche, so wie der Nutzer sie in den Browser tippt.
+
+        Die IP kann sich mit dem Netz aendern; deshalb alle 60 s neu gelesen.
+        """
+        jetzt = time.time()
+        if self._web_addr and jetzt - self._web_addr_zeit < 60:
+            return self._web_addr
+        try:
+            ips = self.shared_data.get_local_ips()
+        except Exception:
+            ips = []
+        self._web_addr = webaddr.web_address(ips)
+        self._web_addr_zeit = jetzt
+        return self._web_addr
 
     def frame_signature(self):
         """Alles, was auf dem Bild landet. Gleiche Signatur = gleiches Bild."""
@@ -252,6 +271,7 @@ class Display:
             d.zombiesnbr, d.networkkbnbr, d.datanbr, d.attacksnbr,
             d.status_text, d.status_detail, d.say_text,
             self.manual_mode_txt, d.wifi_connected, d.pan_connected, d.usb_active,
+            self.web_address(),
         )
 
     def display_comment(self, status):
@@ -451,6 +471,11 @@ class Display:
                 for line in lines:
                     draw.text((int(4 * self.scale_factor_x), y_text), line, font=self.shared_data.font_arialbold, fill=0)
                     y_text += (self.shared_data.font_arialbold.getbbox(line)[3] - self.shared_data.font_arialbold.getbbox(line)[1]) + 3
+
+                # Die Webadresse steht unten, damit der Nutzer weiss, wo er die
+                # Ergebnisse abliest. Schrift 9 passt gerade in 122 Pixel.
+                draw.text((int(2 * self.scale_factor_x), int(238 * self.scale_factor_y)),
+                          self.web_address(), font=self.shared_data.font_arial9, fill=0)
 
                 if self.screen_reversed:
                     image = image.transpose(Image.ROTATE_180)

@@ -344,6 +344,10 @@ no advice at all.
 - **Web interface:** per host the finding with its tier and the action.
 - **Display:** when there are open findings, the speech bubble shows the top
   recommendation instead of a film quote - one line, wrapped, one per frame.
+  The bottom line of the panel carries the web address
+  (`http://<own IPv4>:8000`), so whoever stands in front of the device knows
+  where to read the findings; the address is re-read every minute and is part
+  of the frame signature, so a changed IP redraws the panel.
 
 ### Why there is no local AI
 

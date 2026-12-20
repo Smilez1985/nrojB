@@ -37,6 +37,7 @@ The rebuild as nrojb: a scanner instead of an attack tool, with its own checks.
   curated list by one short German test answer and its measured time.
 - A checked update path: CI runs tests, ruff, ty, shellcheck and actionlint.
 - `VERSION` in the repository root; the installer stamps it as `/etc/nrojb-version`.
+- The display shows the address of the web interface in its bottom line.
 
 ### Changed
 

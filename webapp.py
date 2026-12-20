@@ -14,6 +14,7 @@ import io
 from logger import Logger
 from init_shared import shared_data
 from utils import WebUtils
+from webaddr import WEB_PORT
 
 # Initialize the logger
 logger = Logger(name="webapp.py", level=logging.DEBUG)
@@ -250,7 +251,7 @@ class WebThread(threading.Thread):
     """
     Thread to run the web server serving the EPD display interface.
     """
-    def __init__(self, handler_class=CustomHandler, port=8000):
+    def __init__(self, handler_class=CustomHandler, port=WEB_PORT):
         super().__init__()
         self.shared_data = shared_data
         self.port = port
@@ -305,7 +306,7 @@ def handle_exit_web(signum, frame):
     sys.exit(0)
 
 # Initialize the web thread
-web_thread = WebThread(port=8000)
+web_thread = WebThread(port=WEB_PORT)
 
 # Set up signal handling for graceful shutdown
 signal.signal(signal.SIGINT, handle_exit_web)
