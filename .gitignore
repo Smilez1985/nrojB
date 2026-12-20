@@ -145,6 +145,8 @@ uebergaben/
 # Geraetelokal (Passwoerter, persoenliche Werte): ueberschreibt shared_config.json
 config/local.json
 config/local.json.*
+# Laufzeitstand der Aktionen (wird beim Start geschrieben)
+config/actions.json
 *.bundle
 
 # own artefacts
