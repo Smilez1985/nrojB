@@ -69,7 +69,9 @@ else
     sudo -u "${NROJB_USER}" git clone --branch "${BRANCH}" "${REPO}" "${NROJB_DIR}"
 fi
 chown -R "${NROJB_USER}:${NROJB_USER}" "${NROJB_DIR}"
-echo "  Stand: $(git -C "${NROJB_DIR}" log --oneline -1)"
+# Die Version im Repo-Root ist die Wahrheit; der Installer stempelt sie ins System.
+install -m 644 "${NROJB_DIR}/VERSION" /etc/nrojb-version 2>/dev/null || true
+echo "  Stand: $(git -C "${NROJB_DIR}" log --oneline -1) (Version $(cat "${NROJB_DIR}/VERSION" 2>/dev/null || echo unbekannt))"
 
 log "7/9 Python-Umgebung"
 if [ ! -x "${NROJB_DIR}/venv/bin/python" ]; then

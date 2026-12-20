@@ -12,8 +12,48 @@ measurements, no test numbers.
 finished lives in `roadmap.md`. A changelog that carries intentions becomes a
 second roadmap and drifts away from the first.
 
-**Versioning:** this fork counts on its own, independently of upstream's
-`version.txt`. Pre-alpha stays untagged.
+**Versioning:** this project counts on its own, independently of upstream's
+`version.txt`; the truth is `VERSION` in the repository root.
+
+## [0.2.0] — 2026-12-20
+
+The rebuild as nrojb: a scanner instead of an attack tool, with its own checks.
+
+### Added
+
+- Non-invasive checks on every host the scan saw: SMB signing, SMBv1 acceptance,
+  anonymous guest login (share list only), web security headers and TLS
+  certificates, DNS recursion, DNSSEC validation with a `delv` second opinion,
+  DNS rebinding per range, SSH algorithms and strict-kex via nmap's safe scripts.
+- A findings page per host: confirmed / conditional / unchecked tiers with a
+  concrete action for each product, plus the checks without CVE next to them.
+- Report (Markdown + JSON + tar.gz) with a counter-pole per attack capability:
+  what was measured instead of an attack.
+- History in SQLite with a Markdown export: what was open before, what appeared,
+  what disappeared.
+- Proposals with six fields (target, what, why, effect, way back, risk) that a
+  person approves or rejects; nothing is executed.
+- Ollama discovery as a finding on the findings page; models are chosen from a
+  curated list by one short German test answer and its measured time.
+- A checked update path: CI runs tests, ruff, ty, shellcheck and actionlint.
+- `VERSION` in the repository root; the installer stamps it as `/etc/nrojb-version`.
+
+### Changed
+
+- The project is called nrojb throughout: entry point `nrojb.py`, class `Nrojb`,
+  service `nrojb.service`, user and directory `nrojb`, database `nrojb.db`.
+- Every check module, its findings and the web interface speak English; finding
+  keys are `target`, `check`, `severity`, `measured`.
+- The e-paper title is mirrored and reads nrojb.
+- Twelve of the inherited offensive actions stay in the tree but off by default.
+
+### Fixed
+
+- DNS measured recursion under the wrong key and never reported it.
+- An SMB finding of level "high" produced no proposal (the severity check used
+  the old German word).
+- The checker counts web findings again and the report prints the real levels.
+- The SMBv1 probe retries once when a server closes the connection empty.
 
 ## [0.1.1] — 2026-12-01
 

@@ -96,7 +96,3 @@ full of `[x]` claims "nothing open" after a year and is wrong.
   still a hint. Each new check (DNS recursion, SMB1, guest access) brings its
   own rule - and each one needs its six fields, not a template.
 
-- **The changelog stops at 0.1.1 (2026-12-01).** Every fix since then lives in
-  its commit message only: the usb0 loop, the scan announcement once a minute,
-  the bounded port threads. Next step: cut the next version and name them in
-  `changelog.md` - one line each, what changes for the user.

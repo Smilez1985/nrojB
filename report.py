@@ -96,12 +96,22 @@ GEGENPOLE = [
 ]
 
 
+VERSION_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "VERSION")
+
+def repo_version(pfad=None):
+    """The version of this checkout: VERSION in the repo root is the truth."""
+    try:
+        with open(pfad or VERSION_FILE, encoding="utf-8") as datei:
+            return datei.read().strip() or "0.0.0"
+    except OSError:
+        return "0.0.0"
+
 def _zeit(zeit=None):
     return zeit or time.strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def bericht_bauen(befunde, verlauf=None, katalog=None, zeit=None,
-                  version="1.0.0-alpha", angriff_aus=True):
+                  version=None, angriff_aus=True):
     """Zwei Quellen zu einem Bericht fuehren - reine Funktion, gut pruefbar.
 
     `befunde`  kommen aus findings.hole(): welches Produkt, welche Stufe, welche
@@ -110,6 +120,8 @@ def bericht_bauen(befunde, verlauf=None, katalog=None, zeit=None,
                sich geaendert, Zombie-Marker.
     Keine der beiden allein ist ein Bericht (Design, Abschnitt 9a).
     """
+    if version is None:
+        version = repo_version()
     befund_daten = befunde or {}
     gruppen = befund_daten.get("gruppen") or []
     zaehlung = befund_daten.get("zaehlung") or {}
