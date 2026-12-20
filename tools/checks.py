@@ -224,8 +224,12 @@ def ausfuehren(name):
         return name, True, "ok", dauer
     if rc == 124:
         return name, False, aus, dauer
-    zeilen = [z for z in aus.strip().splitlines() if z.strip()][-12:]
-    return name, False, "\n".join(zeilen), dauer
+    # Bei einer roten Stufe zaehlt die Zeile, die den Fehler nennt - nicht die
+    # letzten Zeilen der Ausgabe (dort standen einmal nur Thread-Tracebacks).
+    alle = [z for z in aus.strip().splitlines() if z.strip()]
+    fehler = [z for z in alle if "FEHLER" in z or "FAIL" in z][:15]
+    zeilen = alle[-12:]
+    return name, False, "\n".join(fehler + ["..."] + zeilen), dauer
 
 
 def haupt():
