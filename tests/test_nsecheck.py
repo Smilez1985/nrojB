@@ -37,29 +37,37 @@ XML_HEAD = '''<?xml version="1.0" encoding="UTF-8"?>
 <table key="server_host_key_algorithms">{hostkey}</table>
 <table key="encryption_algorithms">{cipher}</table>
 <table key="mac_algorithms">{mac}</table>
-</script></port></ports></host></nmaprun>
+</script>{auth}</port></ports></host></nmaprun>
 '''
 
 
-def xml(kex=(), hostkey=(), cipher=(), mac=()):
+AUTH_SCRIPT = ('<script id="ssh-auth-methods" output="...">'
+               '<table key="Supported authentication methods">{elems}</table></script>')
+
+def xml(kex=(), hostkey=(), cipher=(), mac=(), auth=None):
     elems = lambda values: "".join(f"<elem>{v}</elem>" for v in values)  # noqa: E731
+    auth_block = ""
+    if auth is not None:
+        auth_block = AUTH_SCRIPT.format(elems=elems(auth))
     return XML_HEAD.format(kex=elems(kex), hostkey=elems(hostkey),
-                           cipher=elems(cipher), mac=elems(mac))
+                           cipher=elems(cipher), mac=elems(mac), auth=auth_block)
 
-
-def _result(kex=(), hostkey=(), cipher=(), mac=()):
-    data = nsecheck.parse(xml(kex, hostkey, cipher, mac))
-    return {"host": "192.0.2.11", "port": 22, "reachable": True, "error": "",
-            "tool": True, "algos": data["scripts"]["ssh2-enum-algos"]}
-
+def _result(kex=(), hostkey=(), cipher=(), mac=(), auth=None):
+    data = nsecheck.parse(xml(kex, hostkey, cipher, mac, auth))
+    result = {"host": "192.0.2.11", "port": 22, "reachable": True, "error": "",
+              "tool": True, "algos": data["scripts"]["ssh2-enum-algos"]}
+    if auth is not None:
+        result["auth_methods"] = sorted(data["scripts"].get("ssh-auth-methods", {}).get(
+            "Supported authentication methods", [])) or None
+    return result
 
 def test_command_is_fixed_and_safe():
     """The command line contains only the scripts we picked."""
     failures = 0
     line = nsecheck.command("192.0.2.11", 22)
     failures += check(line[0] == "nmap", "nmap is called")
-    failures += check(line[line.index("--script") + 1] == "ssh2-enum-algos",
-                      "exactly that one script, no category")
+    failures += check(line[line.index("--script") + 1] == "ssh2-enum-algos,ssh-auth-methods",
+                      "exactly the two picked scripts, no category")
     failures += check(not any("vuln" in part or "brute" in part for part in line),
                       "no 'vuln', no 'brute' in the line")
     failures += check(line[-1] == "192.0.2.11" and "-oX" in line,
@@ -139,10 +147,34 @@ def test_call_through_a_real_program():
         finally:
             os.environ["PATH"] = old
     failures += check(result["reachable"], "the result is readable")
-    failures += check("ssh2-enum-algos" in arguments, "the script was on the line")
+    failures += check(any("ssh2-enum-algos" in a for a in arguments),
+                      "the script was on the line")
     failures += check(result["algos"].get("kex_algorithms") ==
                       ["curve25519-sha256", "kex-strict-s-v00@openssh.com"],
                       "the KEX list arrives complete")
+    return failures
+
+
+def test_auth_methods():
+    """Which login methods are offered, without logging in."""
+    failures = 0
+    lines = nsecheck.findings(_result(
+        kex=["curve25519-sha256", "kex-strict-s-v00@openssh.com"],
+        hostkey=["ssh-ed25519"], cipher=["chacha20-poly1305@openssh.com"],
+        mac=["hmac-sha2-256"], auth=["publickey", "password"]))
+    failures += check(any(line["severity"] == "notice" and "password authentication" in line["text"]
+                          for line in lines),
+                      "password authentication is a notice")
+    lines = nsecheck.findings(_result(
+        kex=["curve25519-sha256", "kex-strict-s-v00@openssh.com"],
+        hostkey=["ssh-ed25519"], cipher=["chacha20-poly1305@openssh.com"],
+        mac=["hmac-sha2-256"], auth=["publickey"]))
+    failures += check(any(line["severity"] == "ok" and "does not offer password" in line["text"]
+                          for line in lines),
+                      "publickey only is an ok")
+    lines = nsecheck.findings({"reachable": True, "algos": {}, "auth_methods": None})
+    failures += check(any("could not be read" in line["text"] for line in lines),
+                      "a missing ssh-auth-methods answer is named")
     return failures
 
 
@@ -151,7 +183,8 @@ def main():
     failures = 0
     for test in (test_command_is_fixed_and_safe, test_weak_algorithms_are_named,
                  test_missing_strict_kex, test_clean_service_is_an_ok,
-                 test_missing_tool_is_a_finding, test_call_through_a_real_program):
+                 test_missing_tool_is_a_finding, test_call_through_a_real_program,
+                 test_auth_methods):
         print(f"--- {test.__name__}")
         failures += test()
     print("=== " + ("all good" if not failures else f"{failures} FAILURES"))

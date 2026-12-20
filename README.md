@@ -58,10 +58,16 @@ code: it says what this project is *not*, and every rule in it was paid for.
 - **Vulnerability assessment**: an nmap vulnerability pass, classified into
   *confirmed*, *conditional* and *unchecked*. "Conditional" and "unchecked" are
   first-class results; an empty list is not the same as a clean network.
-- **Non-invasive checks** (`checker.py`, every 30 minutes): SMB signing, TLS
-  versions and certificates, web security headers, DNS recursion / DNSSEC /
-  rebinding per range, SSH algorithm lists and strict-kex. Everything is a
-  handshake, a header or a negotiation — no login, no payload, no write.
+- **Non-invasive checks** (`checker.py`, every 30 minutes): SMB signing, SMBv1
+  acceptance, anonymous guest login (share list only, allowed by the owner),
+  TLS versions and certificates, web security headers, DNS recursion / DNSSEC
+  with a `delv` second opinion / rebinding per range, SSH algorithm lists and
+  strict-kex. Everything is a handshake, a header or a negotiation — no
+  credential login, no payload, no write.
+- **Discovery beyond the port scan**: mDNS and SSDP questions name devices and
+  services the scan does not list (Matter, printers, NAS shares, UPnP routers).
+- **An open Ollama** is reported as a finding; a model can add one explanatory
+  sentence per finding (off by default), never a tier or an action.
 - **Report and web interface**: a report with counter-poles (what was measured
   *instead of* an attack), a findings page with login, and a small e-Paper
   display for the case.
@@ -70,9 +76,9 @@ code: it says what this project is *not*, and every rule in it was paid for.
 
 A Raspberry Pi (a Zero 2 W is what this was built on), Debian-based, `nmap`,
 Python 3.13 and the packages in `requirements.txt`. The checks use `nmap`'s
-`safe` script category and, where present, small CLI tools (`delv`, `ssh-audit`,
-`avahi-utils`, `snmp`); a missing tool is reported as a finding, never skipped
-silently.
+`safe` script category and, where present, small CLI tools (`delv` for the
+DNSSEC second opinion, `smbclient` for the guest login); a missing tool is
+reported as a finding, never skipped silently.
 
 ## Where this comes from
 

@@ -134,7 +134,8 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
             zeilen.append({"ip": ip, "target": f"{ip}:{SSH_PORT}",
                            "check": zeile["check"], "severity": zeile["severity"],
                            "text": zeile["text"],
-                           "measured": {"kex": (ergebnis.get("algos") or {}).get("kex_algorithms")}})
+                           "measured": {"kex": (ergebnis.get("algos") or {}).get("kex_algorithms"),
+                                        "auth_methods": ergebnis.get("auth_methods")}})
 
     for port in WEB_PORTS:
         if port not in offen:

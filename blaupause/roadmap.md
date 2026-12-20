@@ -16,21 +16,19 @@ full of `[x]` claims "nothing open" after a year and is wrong.
 
 ## Core — open
 
-- [ ] **nmap's safe scripts for the protocols we do not speak ourselves**
-      The device carries 610 scripts and we call none of them. First two:
-      `smb2-capabilities` (SMB1, guest access - the two SMB items above) and
-      `ssh2-enum-algos` (SSH hardening). Next step: one `nsecheck.py` that runs
-      nmap with an explicit script list, parses the XML, and hands rows to
-      `checker.py`; only the `safe` category, and a missing script is said out
-      loud instead of skipped.
+- [ ] **More of nmap's safe scripts**
+      `nsecheck.py` runs an explicit script list against port 22 and parses the
+      XML (`ssh2-enum-algos` and `ssh-auth-methods` today); missing nmap or a
+      missing script is a named finding. Next step: add `http-methods` for the
+      web surfaces, always `safe` only, wording ours.
 
 - [ ] **Small tools for what we cannot measure ourselves**
-      `delv` gives the second opinion in `dnscheck` where the two DNSSEC probes
-      disagree, and `smbguest.py` reads the guest login through `smbclient`
-      (allowed by the owner 19.12.2026, list only). Still open: `ssh-audit`,
-      `avahi-utils` (mDNS), `snmp` (port 161 is open and unlooked),
-      `mosquitto-clients`, `arp-scan`. Next step: `delv` and `smbclient` runs
-      on the device, then `ssh-audit` for the SSH servers.
+      In use: `delv` (dnscheck, where the two DNSSEC probes disagree) and
+      `smbclient` (smbguest, guest login; allowed by the owner 19.12.2026, list
+      only). Still open: `ssh-audit` as a second opinion on SSH algorithms,
+      `snmp` (port 161 is open and unlooked), `mosquitto-clients` (MQTT
+      without login), `arp-scan` (inventory without ICMP). Next step: `snmp`
+      for the devices that answer on 161.
 
 - [ ] **Close the gap on the device, not describe it**
       `uuo` says a run was fine while a daemon keeps the old library in memory.
@@ -40,10 +38,6 @@ full of `[x]` claims "nothing open" after a year and is wrong.
       service still runs old code.
 
 ## Later
-
-- [ ] **Update check in the operations repo**
-      The device should report whether it is behind `upstream/main`, and the
-      interface should show it. Applying an update stays an explicit step.
 
 
 - [ ] **Change the login from the web interface**

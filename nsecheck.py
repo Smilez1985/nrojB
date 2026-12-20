@@ -22,7 +22,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 STANDARD_PORT = 22
-SCRIPTS = ("ssh2-enum-algos",)
+SCRIPTS = ("ssh2-enum-algos", "ssh-auth-methods")
 
 # Algorithms considered weak today, kept short and justified: SHA-1 in KEX and
 # signatures (Terrapin, SHAttered), CBC modes (padding oracles), arcfour/3des/des
@@ -134,6 +134,16 @@ def probe(host, port=STANDARD_PORT, timeout=90):
         return result
     result["reachable"] = True
     result["algos"] = algos
+    auth = read["scripts"].get("ssh-auth-methods")
+    if auth:
+        methoden = []
+        for werte in auth.values():
+            for wert in werte:
+                if wert and wert not in methoden:
+                    methoden.append(wert)
+        result["auth_methods"] = sorted(methoden) if methoden else None
+    else:
+        result["auth_methods"] = None
     return result
 
 
@@ -170,6 +180,23 @@ def findings(result):
                       "text": ("No strict-kex (Terrapin protection) negotiated - an "
                                "attacker in the network can push bytes into the session "
                                "before encryption starts.")})
+
+    if "auth_methods" in result:
+        methoden = result.get("auth_methods")
+        if methoden is None:
+            lines.append({"check": "ssh", "severity": "notice",
+                          "text": ("Authentication methods could not be read "
+                                   "(ssh-auth-methods delivered nothing) - not checked.")})
+        elif "password" in methoden:
+            lines.append({"check": "ssh", "severity": "notice",
+                          "text": ("SSH offers password authentication (methods: "
+                                   + ", ".join(methoden) +
+                                   "). Key-only login would be safer: passwords can be "
+                                   "guessed without leaving a footprint.")})
+        else:
+            lines.append({"check": "ssh", "severity": "ok",
+                          "text": ("SSH does not offer password authentication (methods: "
+                                   + ", ".join(methoden) + ").")})
 
     if not lines:
         lines.append({"check": "ssh", "severity": "ok",

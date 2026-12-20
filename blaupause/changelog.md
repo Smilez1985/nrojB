@@ -1,7 +1,7 @@
 # Changelog
 
-All notable changes. English leads (the upstream repository is English); the
-German version lives next to this file as `changelog-de.md`.
+All notable changes, in English. There is no German copy of this file; the
+blueprint is written in one language.
 
 **Format:** [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — per
 version the sections *Added*, *Changed*, *Deprecated*, *Removed*, *Fixed*,
@@ -41,6 +41,8 @@ The rebuild as nrojb: a scanner instead of an attack tool, with its own checks.
 - Discovery beyond a port scan: mDNS and SSDP questions name devices the scan
   does not list (Matter, printers, NAS shares, UPnP routers) as rows on the
   findings page.
+- The SSH check reads which login methods a server offers (nmap's
+  `ssh-auth-methods`, no login) and reports password authentication.
 - The optional AI sentence works against a real Ollama; thinking models can be
   told to skip their thinking step (`ai_reasoning_effort: none`) so the one
   sentence arrives in about a second.

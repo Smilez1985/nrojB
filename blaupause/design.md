@@ -1,11 +1,11 @@
-# Design — Bjorn on the Pi Zero 2 W
+# Design — nrojb on the Pi Zero 2 W
 
 What this project is, why it is built this way and where its limits are.
 Evidence and measurements belong in commit messages, not here.
 
-## 0. What this fork is - and what it is not
+## 0. What nrojb is — and what it is not
 
-Upstream Bjorn is an **offensive** security tool. This fork is the administrative
+Upstream Bjorn is an **offensive** security tool. nrojb is the administrative
 counterpart: a vulnerability and secops scanner for **the network of its owner**.
 
 **Decision (04.12.2026):** the two cannot be mixed in one default. A tool that
@@ -30,41 +30,27 @@ Everything else in this document is written from that stance. If a future change
 would make the default again "attack first, report second", it contradicts this
 section, and the section wins.
 
-## 1. Relationship to upstream
-A fork of [infinition/Bjorn](https://github.com/infinition/Bjorn), base
-`42f1dc3`, version 1.0.0 alpha 2. Deliberately thin.
+## 1. Where it comes from
 
-**Purpose:** run Bjorn on a Pi Zero 2 W with a three-colour panel and close the
-remote-access holes, without losing the connection to upstream.
+nrojb grew out of a fork of [infinition/Bjorn](https://github.com/infinition/Bjorn)
+(base `42f1dc3`, version 1.0.0 alpha 2) and has since become its own project:
+the scanner role, the finding pipeline, the checks and the reporting layer were
+built here, and the repository is
+[github.com/Smilez1985/nrojB](https://github.com/Smilez1985/nrojB). The
+ancestor is credited in README and LICENSE and is not tracked any more — there
+is no upstream mirror and no patch series waiting to go upstream.
 
-**Not the goal:** rewriting Bjorn. What upstream solves stays upstream.
-
-The **installer** (`install/install-nrojb.sh`) belongs here: it sets the scanner up
-and is useless without Bjorn. What does not set Bjorn up — update check,
-Tailscale, operational monitoring — lives in a separate operations repository.
+The **installer** (`install/install-nrojb.sh`) belongs here: it sets the scanner
+up. What does not set the scanner up — operational monitoring, remote access —
+lives outside this repository.
 
 ### Branch model
 
-| Branch | Role |
-|---|---|
-| `main` | mirror of `upstream/main`, fast-forward only, never edited |
-| `zero2w-hw` | the upstreamable patch series: few, separate, individually justified commits |
-| `entwicklung` | our development line; carries `zero2w-hw` plus the blueprint and everything not (yet) upstreamable |
-
-Keeping up with upstream:
-
-```sh
-git fetch upstream
-git rebase upstream/main zero2w-hw
-```
-
-If a patch no longer applies because upstream solved it, drop the patch rather
-than resolving it — that is the point of keeping them separate.
-
-Rule: a patch that could go upstream is built in `zero2w-hw` first and merged
-into `entwicklung` afterwards — never the other way round. A rebase onto
-`upstream/main` has to run without manual work; if it does not, the patch was
-too large.
+There is one line, `main`. A change becomes a commit on a branch (or directly
+on `main` for small work), runs through CI — tests, ruff, ty, shellcheck,
+actionlint — and is merged when green. `VERSION` in the repository root is the
+version; `changelog.md` names what changed per version; a release cut is tagged
+`vX.Y.Z` once it has run on real hardware.
 
 ## 2. Hardware
 The Pi Zero 2 W needs **no** change: same armhf userland, same GPIO header,
@@ -506,7 +492,7 @@ mistake the vulnerability pass already made once.
 These results are **not** CVE findings and must not be mixed into them. A
 missing security header is a property of the service, not an entry in a
 database with a score and a version range. So they get their own section, with
-three levels of their own: `hoch` (dringend), `hinweis`, `ok`.
+three levels of their own: `high`, `notice`, `ok`.
 
 `ok` is written down on purpose. A run that lists only problems looks like a
 quiet network even when nothing was checked.
@@ -652,14 +638,21 @@ The rule: script output is a *measurement*, and its wording is ours. A script
 that reports "vulnerable" is quoted, not copied — we do not hand a stranger's
 adjective to the user.
 
+On port 22 `nsecheck.py` runs `ssh2-enum-algos` and `ssh-auth-methods`. The
+second asks the server which login methods it offers using the `none`
+authentication - no password is sent, no account is used. Password
+authentication offered is a `notice` (passwords can be guessed without a
+footprint); publickey only is `ok`; an answer that never arrived is named as
+not checked, never skipped.
+
 **2. Small tools for what we cannot measure ourselves** (all in Debian trixie,
-arm64): `delv` (`bind9-dnsutils`) validates DNSSEC *itself* instead of believing
-a resolver's verdict — which is exactly what the flapping FRITZ!Box result
-showed we need; `ldnsutils` (`drill -S`) does the same, smaller; `ssh-audit`
-for KEX/MAC/strict-kex; `avahi-utils` for mDNS; `snmp` for the open port 161
-nobody has looked at; `mosquitto-clients` for MQTT without login; `arp-scan`
-for an inventory that does not depend on ICMP; `smbclient` (already installed)
-for guest access and share lists.
+arm64). In use: `delv` (`bind9-dnsutils`) validates DNSSEC *itself* instead of
+believing a resolver's verdict — what the flapping FRITZ!Box result showed we
+need; `smbclient` (already installed) reads the guest login and share list.
+Still candidates: `ssh-audit` for a second opinion on KEX/MAC/strict-kex;
+`snmp` for the open port 161 nobody has looked at; `mosquitto-clients` for MQTT
+without login; `arp-scan` for an inventory that does not depend on ICMP.
+mDNS is asked directly (`discover.py`) — `avahi-utils` is not needed for it.
 
 **3. Tools that close a gap instead of describing it.** `needrestart -b` says
 which services still run old libraries — the exact hole where an update looks
@@ -680,8 +673,8 @@ resolver says `unbekannt` instead of `ok`.
 ## 10. Deliberately not solved here
 - **The clock.** The Zero 2 W has no RTC; time has to come from the network.
   That is an install concern.
-- **Update check and Tailscale.** Separate operations repository, so they do
-  not block the upstream merge.
+- **Tailscale.** Remote access belongs outside this repository; the device is
+  reached in its own network, and the login is the door.
 - **Network namespaces or rate limits.** Bjorn hammers; a real deployment
   needs pacing, but that is a product decision, not a hardware adaptation.
 
@@ -710,7 +703,7 @@ The order follows the rule we set: one branch at a time, finished, merged into
 
 A scanner that only reports leaves the work to the reader. A scanner that acts
 on its own is an attack tool with good intentions: it changes systems nobody
-asked it to touch, at a moment nobody chose. This fork takes the third way, and
+asked it to touch, at a moment nobody chose. nrojb takes the third way, and
 it is a rule, not a preference:
 
 **Every change is proposed first, and the proposal is executable only after a
