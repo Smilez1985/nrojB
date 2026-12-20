@@ -121,8 +121,8 @@ def _katalog_treffer(name, katalog_daten, groesse=None):
     for eintrag in katalog_daten.get("modelle", []):
         muster = str(eintrag.get("muster", "")).lower()
         if "groesse_b" in eintrag:
-            familie = muster.split(":")[0]
-            if (name.startswith(familie) and groesse is not None
+            familie = name.split(":")[0].split("/")[-1]
+            if (familie == muster and groesse is not None
                     and abs(float(eintrag["groesse_b"]) - groesse)
                     <= 0.15 * float(eintrag["groesse_b"]) + 0.35):
                 return eintrag
@@ -238,7 +238,7 @@ def _http_post(url, daten, timeout=25):
     except ValueError as fehler:
         return None, f"no JSON answer: {fehler}"
 
-def kurztest(host, port, modelle, timeout=25, prompt=PROBE_PROMPT):
+def kurztest(host, port, modelle, timeout=60, prompt=PROBE_PROMPT):
     """Let each candidate answer one short German question and time it.
 
     A model that cannot write one usable German sentence is no help, however
@@ -248,9 +248,14 @@ def kurztest(host, port, modelle, timeout=25, prompt=PROBE_PROMPT):
     ergebnisse = []
     for name in modelle:
         beginn = time.time()
+        anfrage = {"model": name, "prompt": prompt, "stream": False, "think": False}
         antwort, fehler = _http_post(
-            f"http://{host}:{port}/api/generate",
-            {"model": name, "prompt": prompt, "stream": False}, timeout)
+            f"http://{host}:{port}/api/generate", anfrage, timeout)
+        if fehler.startswith("HTTP 400"):
+            # Older Ollama servers do not know "think"; ask again without it.
+            antwort, fehler = _http_post(
+                f"http://{host}:{port}/api/generate",
+                {"model": name, "prompt": prompt, "stream": False}, timeout)
         sekunden = round(time.time() - beginn, 2)
         text = str((antwort or {}).get("response") or "").strip()
         tauglich = bool(text) and len(text.split()) >= 4
@@ -260,7 +265,7 @@ def kurztest(host, port, modelle, timeout=25, prompt=PROBE_PROMPT):
     return ergebnisse
 
 def test_auswahl(host, port, angeboten, katalog_daten=None, hoechstens_b=12.0,
-                 timeout=25, prompt=PROBE_PROMPT):
+                 timeout=60, prompt=PROBE_PROMPT):
     """Pick from the usable models by a quick real answer.
 
     Order: filter through the catalog (geeignet), sort by size, leave out the
@@ -326,7 +331,7 @@ def offene_ports(ips, port=STANDARD_PORT, timeout=0.8, arbeitnehmer=64):
 
 
 def finden(hosts, port=STANDARD_PORT, timeout=2, hoechstens=8, hoechstens_b=32.0,
-           testen=False, test_timeout=25):
+           testen=False, test_timeout=60):
     """Ollama-Server unter den Hosts suchen. Rückgabe: Liste brauchbarer Funde.
 
     First read-only: a GET on /api/tags per host, no banner grab, no change.
@@ -402,9 +407,9 @@ def aktualisieren(zustaende, konfiguration=None, hoechstens_b=None, timeout=2,
         testen = bool(konfiguration.get("ai_ollama_testen", True))
     if test_timeout is None:
         try:
-            test_timeout = float(konfiguration.get("ai_ollama_test_timeout_s", 25) or 25)
+            test_timeout = float(konfiguration.get("ai_ollama_test_timeout_s", 60) or 60)
         except (TypeError, ValueError):
-            test_timeout = 25.0
+            test_timeout = 60.0
     funde = finden(zustaende, port, timeout, hoechstens_b=hoechstens_b,
                    testen=testen, test_timeout=test_timeout)
 

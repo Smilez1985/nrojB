@@ -167,6 +167,8 @@ def test_vorauswahl_im_repo_katalog():
     fehler += pruefe(rang("gemma4:e4b", "4.0B") == 74, "gemma4 e4b is read as 4B")
     fehler += pruefe(rang("qwen2.5:14b", "14.8B") == 86, "qwen2.5:14b matches despite 14.8B")
     fehler += pruefe(rang("irgendwas:7b", "7B") is None, "unknown model has no rank")
+    fehler += pruefe(rang("qwen2.5-coder:14b-instruct-q4_K_M", "14.8B") is None,
+                     "qwen2.5-coder is not qwen2.5: no false family match")
     return fehler
 
 def test_eignung_listet_brauchbare():
@@ -240,6 +242,50 @@ def test_auswahl_misst_antwortzeit():
     fehler += pruefe("Antwort in" in begruendung, f"reason names the seconds: {begruendung}")
     return fehler
 
+def test_kurztest_ohne_denkschritt():
+    print("Calibration question without a thinking step, fallback for old servers")
+    import http.server
+    import threading
+
+    gesehen = []
+
+    class Beantworter(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            laenge = int(self.headers.get("Content-Length") or 0)
+            anfrage = json.loads(self.rfile.read(laenge).decode("utf-8"))
+            gesehen.append(anfrage)
+            if "think" in anfrage:
+                # An old Ollama that does not know the field.
+                self.send_response(400)
+                self.end_headers()
+                return
+            roh = json.dumps({"response": "Ein offener Port ist ein Zugang fuer Verbindungen aus dem Netz."}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(roh)))
+            self.end_headers()
+            self.wfile.write(roh)
+
+        def log_message(self, format, *args):  # noqa: A002
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Beantworter)
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        ergebnis = ollama.kurztest("127.0.0.1", port, ["qwen3.5:9b"], timeout=5)
+    finally:
+        server.shutdown()
+
+    fehler = 0
+    fehler += pruefe(gesehen and gesehen[0].get("think") is False,
+                     "the question is sent with think=false first")
+    fehler += pruefe(len(gesehen) == 2 and "think" not in gesehen[1],
+                     "HTTP 400 makes it retry without the think field")
+    fehler += pruefe(bool(ergebnis) and ergebnis[0]["tauglich"], "the fallback answer is accepted")
+    return fehler
+
+
 def test_kein_server():
     print("Kein Ollama erreichbar")
     modelle, fehler = ollama.modelle_holen("127.0.0.1", 9)   # Port 9: nichts lauscht
@@ -251,7 +297,7 @@ def haupt():
               test_unbekannt() + test_nur_cloud() + test_groesse_aus_name() +
               test_echter_http_aufruf() + test_vorauswahl_im_repo_katalog() +
               test_eignung_listet_brauchbare() + test_auswahl_misst_antwortzeit() +
-              test_kein_server())
+              test_kurztest_ohne_denkschritt() + test_kein_server())
     print(f"\nBefunde: {fehler}")
     return 1 if fehler else 0
 

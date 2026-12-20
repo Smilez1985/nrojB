@@ -243,10 +243,27 @@ def test_drossel():
     return fehler
 
 
+def test_denkschritt_abschaltbar():
+    print("reasoning_effort nur, wenn eingetragen")
+    gesehen = {}
+
+    def senden(url, headers, body, timeout):
+        gesehen["body"] = body
+        return antwort_openai("SMBv1 abschalten schliesst diesen Angriff.")
+
+    ohne = explain.erklaere(BEFUND, AN, UMGEBUNG, senden=senden)
+    fehler = pruefe(ohne and "reasoning_effort" not in gesehen["body"],
+                    "ohne Eintrag geht kein reasoning_effort mit")
+    explain.erklaere(BEFUND, dict(AN, ai_reasoning_effort="none"), UMGEBUNG, senden=senden)
+    fehler += pruefe(gesehen["body"].get("reasoning_effort") == "none",
+                     "mit Eintrag steht reasoning_effort im Koerper")
+    return fehler
+
+
 def haupt():
     fehler = (test_aus_ist_aus() + test_ohne_schluessel() + test_openai_form() +
               test_anthropic_form() + test_handlungsfreiheit() + test_fehler_und_form() + test_echter_http_weg() + test_ollama_stand() + test_drossel() +
-              test_unbrauchbare_konfiguration())
+              test_unbrauchbare_konfiguration() + test_denkschritt_abschaltbar())
     print(f"\nBefunde: {fehler}")
     return 1 if fehler else 0
 

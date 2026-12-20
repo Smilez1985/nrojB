@@ -398,6 +398,10 @@ steps:
 
 The test is a model call and can be switched off (`ai_ollama_testen`, default
 on, timeout `ai_ollama_test_timeout_s`); without it the catalog rank decides.
+The calibration question goes out with `think: false` (native API; retried
+without the field on servers that do not know it) - measured 20.12.2026 on a
+real Ollama: the same question took 20-113 s with the thinking step and 1 s
+without it.
 
 **Guard rails, not preferences:**
 
@@ -409,6 +413,11 @@ on, timeout `ai_ollama_test_timeout_s`); without it the catalog rank decides.
 - Only called when there are findings, at most once per host and run.
 - A failure (timeout, 401, quota) is silent: the tip falls back to the rule
   table. The scan never waits for a model.
+- A thinking model can spend the whole `max_tokens` on its reasoning and leave
+  the answer empty (measured 20.12.2026: qwen3.5 on a real Ollama returned no
+  sentence, only reasoning). For an Ollama endpoint `ai_reasoning_effort: none`
+  switches that step off: ten findings on real data came back as one German
+  sentence each in 0.7-1.0 s.
 - The model may not change the tier or the action. It may not invent steps.
   Its output is labelled "Erklärung (KI)" wherever it appears.
 

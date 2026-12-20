@@ -36,6 +36,10 @@ VORGABEN = {
     "ai_modell": "",
     "ai_key_env": "NROJB_AI_KEY",
     "ai_timeout_s": 20,
+    # Leer = nicht senden. Fuer denkende Modelle auf einem Ollama im Netz:
+    # "none" - sonst verbraucht der Denkschritt das knappe max_tokens und der
+    # Satz bleibt leer (gemessen 20.12.2026 an qwen3.5 auf .100).
+    "ai_reasoning_effort": "",
 }
 
 SYSTEM = (
@@ -150,6 +154,8 @@ def _anfrage(werte, befund_text, schluessel):
                 {"role": "user", "content": befund_text},
             ],
         }
+        if werte.get("ai_reasoning_effort"):
+            body["reasoning_effort"] = werte["ai_reasoning_effort"]
     return url, headers, body
 
 

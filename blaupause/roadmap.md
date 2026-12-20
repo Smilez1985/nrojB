@@ -50,13 +50,6 @@ full of `[x]` claims "nothing open" after a year and is wrong.
       `uuo` module that runs `needrestart -b` after the update and fails when a
       service still runs old code.
 
-- [ ] **The AI layer against a real model**
-      Built and tested against a local stand-in; the request shape, both dialects
-      and the refusal to decide are covered. Missing: one run against a real
-      endpoint (Ollama or a hosted API) to judge whether the sentence is any good.
-      Next step: point `ai_basis` at an Ollama in the network and read ten
-      explanations.
-
 ## Later
 
 - [ ] **Update check in the operations repo**

@@ -180,6 +180,7 @@ class SharedData:
             "ai_modell": "",
             "ai_key_env": "NROJB_AI_KEY",
             "ai_timeout_s": 20,
+            "ai_reasoning_effort": "",
             # Wie oft der Update-Stand gegen die Veroeffentlichung gemessen wird.
             "update_check_hours": 6,
             # Ollama im Netz: gefunden wird immer gemeldet; eingetragen wird es
@@ -192,7 +193,7 @@ class SharedData:
             "ai_ollama_hoechstens_b": 32,
             # Kandidaten vor der Wahl kurz antworten lassen (Antwortzeit zaehlt).
             "ai_ollama_testen": True,
-            "ai_ollama_test_timeout_s": 25,
+            "ai_ollama_test_timeout_s": 60,
             "ref_width" :122 ,
             "ref_height" : 250,
             "epd_type": "epd2in13_V4",
