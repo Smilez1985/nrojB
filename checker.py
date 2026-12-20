@@ -21,6 +21,7 @@ import socket
 import time
 from datetime import datetime
 
+import discover
 import dnscheck
 import nsecheck
 import smbcheck
@@ -146,11 +147,13 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
     return zeilen
 
 
-def sammle(rows, timeout=4):
+def sammle(rows, timeout=4, discover_scan=False):
     """Alle lebenden Hosts aus netkb-Zeilen prüfen.
 
     `rows` sind die Zeilen aus der Wissensdatenbank (Dicts mit IPs, Alive,
     Ports). Gibt das fertige Ergebnis-Dokument zurück und schreibt es nicht.
+    `discover_scan` asks mDNS and SSDP once for services a port scan never
+    sees; the answers become rows of their own (check "mdns"/"ssdp").
     """
     beginn = time.time()
     befunde, gepruefte_hosts = [], 0
@@ -171,6 +174,22 @@ def sammle(rows, timeout=4):
             befunde.append({"ip": ip, "target": ip, "check": "run",
                             "severity": "notice",
                             "text": f"Prüfung abgebrochen: {str(fehler)[:80]}",
+                            "measured": {}})
+
+    if discover_scan:
+        try:
+            entdeckt = discover.measure()
+            for zeile in discover.findings(entdeckt):
+                befunde.append({"ip": zeile.get("ip") or "?",
+                                "target": zeile.get("target") or "?",
+                                "check": zeile.get("check"),
+                                "severity": zeile.get("severity") or "notice",
+                                "text": zeile.get("text") or "",
+                                "measured": zeile.get("measured") or {}})
+        except Exception as fehler:      # noqa: BLE001 - nie den Lauf abbrechen
+            befunde.append({"ip": "-", "target": "multicast",
+                            "check": "discover", "severity": "notice",
+                            "text": f"Discovery failed: {str(fehler)[:80]}",
                             "measured": {}})
 
     rang = {"high": 0, "notice": 1, "ok": 2}

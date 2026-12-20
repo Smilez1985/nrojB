@@ -38,6 +38,9 @@ The rebuild as nrojb: a scanner instead of an attack tool, with its own checks.
 - A checked update path: CI runs tests, ruff, ty, shellcheck and actionlint.
 - `VERSION` in the repository root; the installer stamps it as `/etc/nrojb-version`.
 - The display shows the address of the web interface in its bottom line.
+- Discovery beyond a port scan: mDNS and SSDP questions name devices the scan
+  does not list (Matter, printers, NAS shares, UPnP routers) as rows on the
+  findings page.
 - The optional AI sentence works against a real Ollama; thinking models can be
   told to skip their thinking step (`ai_reasoning_effort: none`) so the one
   sentence arrives in about a second.

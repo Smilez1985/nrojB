@@ -378,7 +378,7 @@ class Orchestrator:
         self.last_pruefer_lauf = jetzt
         try:
             import checker
-            ergebnis = checker.sammle(current_data)
+            ergebnis = checker.sammle(current_data, discover_scan=True)
             checker.schreiben(ergebnis)
             logger.info("Prüfer: %d Hosts, %d hoch, %d Hinweise, %d ohne Beanstandung"
                         % (ergebnis["hosts_geprueft"], ergebnis["zaehlung"]["high"],

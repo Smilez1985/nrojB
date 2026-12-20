@@ -606,6 +606,30 @@ written. No file is opened, listed or written - the check stops at the list.
 An unanswered SMB1 or guest probe is written as "not determined"; silence is
 not `ok`.
 
+### Discovery: mDNS and SSDP
+
+A port scan only finds what a port list happens to contain. A phone asks two
+multicast questions for devices that never show up there, and `discover.py`
+asks the same two - nothing else:
+
+- **SSDP (UPnP):** one `M-SEARCH` with `ssdp:all` to 239.255.255.250:1900. The
+  answers name device and service types and a `SERVER` string.
+- **mDNS:** PTR questions for the service enumeration name and a list of common
+  service types (`_http`, `_smb`, `_ipp`, `_hap`, `_matter`, `_mqtt`, ...) to
+  224.0.0.251:5353, with the unicast-response bit so answers come to the socket.
+  PTR, SRV and A records are read and put together: which address announces
+  which service, with instance name and port.
+
+The checker asks once per run (`discover_scan`), the same run that checks the
+hosts, and the answers become rows of their own (`mdns`, `ssdp`, `notice`).
+Measured 20.12.2026 in the home network: 4 SSDP devices (router, repeaters,
+NAS) and 14 mDNS services (Matter, printers, SMB, HTTP) - none of the Matter
+devices on port 5540 would have appeared in the port scan.
+
+**Not done, on purpose:** no HTTP GET on an SSDP `LOCATION`, no login, no file
+access, no browsing. What a device announces is a claim and is written as
+"announces" - it is not verified against the device.
+
 ### Tools we use — and the ones we refuse
 
 Writing every protocol ourselves was right for SMB: a negotiate is 40 bytes,
