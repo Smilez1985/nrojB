@@ -1,5 +1,5 @@
 {
- "hinweis": "Nur lokale Modelle. Auswahl: erst aussortieren, was nicht lokal ist oder zu groß, dann das mit dem höchsten Rang. Rang = Eignung für einen deutschen Satz Begründung, nicht Benchmark-Platz.",
+ "hinweis": "Pre-selection of models that are generally able to explain a finding in one short German sentence. Rang = suitability for that job, not a benchmark. Lookup: family match plus parameter size. Researched on ollama.com/library 20.12.2026; data notes name the training-data language coverage, because a model without German text is useless here.",
  "ausschluss_muster": [
   "cloud",
   "online",
@@ -8,114 +8,206 @@
  ],
  "modelle": [
   {
-   "muster": "qwen3.6:27b",
-   "rang": 96,
-   "notiz": "neueste Qwen-Generation, 27B"
-  },
-  {
-   "muster": "qwen3.8:27b",
-   "rang": 95,
-   "notiz": "27B, gute deutsche Kurztexte"
-  },
-  {
-   "muster": "gemma4:31b",
-   "rang": 94,
-   "notiz": "größtes Gemma4"
-  },
-  {
-   "muster": "gemma4:26b",
-   "rang": 92,
-   "notiz": "26B, ausgewogen"
-  },
-  {
-   "muster": "qwen3.6:14b",
-   "rang": 91,
-   "notiz": "27B-Qualität mit weniger Last"
-  },
-  {
-   "muster": "gpt-oss:20b",
-   "rang": 90,
-   "notiz": "offenes Modell von OpenAI, sachlich"
-  },
-  {
-   "muster": "deepseek-r1:14b",
-   "rang": 88,
-   "notiz": "denkt nach, braucht länger"
+   "muster": "qwen3.5",
+   "groesse_b": 2,
+   "rang": 62,
+   "notiz": "klein und flott, reicht oft für einen Satz",
+   "daten": "Qwen3.5-Familie, mehrsprachig (inkl. Deutsch), multimodale Web-/Buchdaten",
+   "quelle": "https://ollama.com/library/qwen3.5"
   },
   {
    "muster": "qwen3.5",
-   "rang": 85,
-   "notiz": "9,7B, schnell"
+   "groesse_b": 4,
+   "rang": 76,
+   "notiz": "guter Kompromiss, schnell",
+   "daten": "Qwen3.5-Familie, mehrsprachig (inkl. Deutsch), multimodale Web-/Buchdaten",
+   "quelle": "https://ollama.com/library/qwen3.5"
   },
   {
-   "muster": "qwen2.5:14b",
-   "rang": 84,
-   "notiz": "beste deutsche Kurztexte, braucht kräftigen Server"
+   "muster": "qwen3.5",
+   "groesse_b": 9,
+   "rang": 88,
+   "notiz": "beste Balance aus Qualität und Tempo",
+   "daten": "Qwen3.5-Familie, mehrsprachig (inkl. Deutsch), multimodale Web-/Buchdaten",
+   "quelle": "https://ollama.com/library/qwen3.5"
   },
   {
-   "muster": "gemma3:12b",
+   "muster": "qwen3.5",
+   "groesse_b": 27,
+   "rang": 90,
+   "notiz": "stark, aber langsam",
+   "daten": "Qwen3.5-Familie, mehrsprachig (inkl. Deutsch), multimodale Web-/Buchdaten",
+   "quelle": "https://ollama.com/library/qwen3.5"
+  },
+  {
+   "muster": "qwen3.5",
+   "groesse_b": 35,
+   "rang": 88,
+   "notiz": "groß, langsam",
+   "daten": "Qwen3.5-Familie, mehrsprachig (inkl. Deutsch), multimodale Web-/Buchdaten",
+   "quelle": "https://ollama.com/library/qwen3.5"
+  },
+  {
+   "muster": "qwen3.5",
+   "groesse_b": 122,
    "rang": 80,
-   "notiz": "knapp und sachlich"
+   "notiz": "für einen Satz völlig überdimensioniert",
+   "daten": "Qwen3.5-Familie, mehrsprachig (inkl. Deutsch), multimodale Web-/Buchdaten",
+   "quelle": "https://ollama.com/library/qwen3.5"
   },
   {
-   "muster": "qwen2.5:7b",
+   "muster": "qwen3.6",
+   "groesse_b": 27,
+   "rang": 84,
+   "notiz": "auf Agenten/Coding getrimmt, Prosa zweitrangig",
+   "daten": "Qwen3.6, mehrsprachig, Trainingsfokus Coding/Agenten",
+   "quelle": "https://ollama.com/library/qwen3.6"
+  },
+  {
+   "muster": "qwen3.6",
+   "groesse_b": 35,
+   "rang": 82,
+   "notiz": "auf Agenten/Coding getrimmt",
+   "daten": "Qwen3.6, mehrsprachig, Trainingsfokus Coding/Agenten",
+   "quelle": "https://ollama.com/library/qwen3.6"
+  },
+  {
+   "muster": "qwen3.8",
+   "groesse_b": 27,
+   "rang": 84,
+   "notiz": "Coding/Forschung/Agenten, nicht Kurztext",
+   "daten": "Qwen3.8, mehrsprachig, Trainingsfokus Coding/Agenten",
+   "quelle": "https://ollama.com/library/qwen3.8"
+  },
+  {
+   "muster": "qwen2.5",
+   "groesse_b": 3,
+   "rang": 68,
+   "notiz": "schnell, für einen Satz ausreichend",
+   "daten": "18 Billionen Tokens, mehrsprachig (29+ Sprachen inkl. Deutsch)",
+   "quelle": "https://ollama.com/library/qwen2.5"
+  },
+  {
+   "muster": "qwen2.5",
+   "groesse_b": 7,
+   "rang": 80,
+   "notiz": "guter Kompromiss aus Qualität und Tempo",
+   "daten": "18 Billionen Tokens, mehrsprachig (29+ Sprachen inkl. Deutsch)",
+   "quelle": "https://ollama.com/library/qwen2.5"
+  },
+  {
+   "muster": "qwen2.5",
+   "groesse_b": 14,
+   "rang": 86,
+   "notiz": "gute deutsche Kurztexte, braucht kräftigen Server",
+   "daten": "18 Billionen Tokens, mehrsprachig (29+ Sprachen inkl. Deutsch)",
+   "quelle": "https://ollama.com/library/qwen2.5"
+  },
+  {
+   "muster": "qwen2.5",
+   "groesse_b": 32,
+   "rang": 84,
+   "notiz": "stark, aber langsam",
+   "daten": "18 Billionen Tokens, mehrsprachig (29+ Sprachen inkl. Deutsch)",
+   "quelle": "https://ollama.com/library/qwen2.5"
+  },
+  {
+   "muster": "qwen2.5",
+   "groesse_b": 72,
    "rang": 78,
-   "notiz": "guter Kompromiss aus Qualität und Tempo"
+   "notiz": "für einen Satz überdimensioniert",
+   "daten": "18 Billionen Tokens, mehrsprachig (29+ Sprachen inkl. Deutsch)",
+   "quelle": "https://ollama.com/library/qwen2.5"
   },
   {
-   "muster": "deepseek-r1:8b",
-   "rang": 75,
-   "notiz": "klein, denkt trotzdem nach"
+   "muster": "gemma4",
+   "groesse_b": 2,
+   "e_groesse": true,
+   "rang": 58,
+   "notiz": "e2b, klein für schwache Hardware",
+   "daten": "Gemma-4-Familie von Google, Web-Dokumente/Code/Mathematik, mehrsprachig",
+   "quelle": "https://ollama.com/library/gemma4"
   },
   {
-   "muster": "llama3.1:8b",
+   "muster": "gemma4",
+   "groesse_b": 4,
+   "e_groesse": true,
    "rang": 74,
-   "notiz": "solide, etwas geschwätzig"
+   "notiz": "e4b, guter kleiner Allrounder",
+   "daten": "Gemma-4-Familie von Google, Web-Dokumente/Code/Mathematik, mehrsprachig",
+   "quelle": "https://ollama.com/library/gemma4"
   },
   {
-   "muster": "batiai/gemma4-e4b",
-   "rang": 72,
-   "notiz": "Gemma4-Ableger, 7,5B"
+   "muster": "gemma4",
+   "groesse_b": 12,
+   "rang": 90,
+   "notiz": "stark und noch handhabbar",
+   "daten": "Gemma-4-Familie von Google, Web-Dokumente/Code/Mathematik, mehrsprachig",
+   "quelle": "https://ollama.com/library/gemma4"
   },
   {
-   "muster": "gemopus",
+   "muster": "gemma4",
+   "groesse_b": 26,
+   "rang": 90,
+   "notiz": "stark, langsam",
+   "daten": "Gemma-4-Familie von Google, Web-Dokumente/Code/Mathematik, mehrsprachig",
+   "quelle": "https://ollama.com/library/gemma4"
+  },
+  {
+   "muster": "gemma4",
+   "groesse_b": 31,
+   "rang": 88,
+   "notiz": "größtes Gemma4, langsam",
+   "daten": "Gemma-4-Familie von Google, Web-Dokumente/Code/Mathematik, mehrsprachig",
+   "quelle": "https://ollama.com/library/gemma4"
+  },
+  {
+   "muster": "gemma3",
+   "groesse_b": 4,
+   "rang": 76,
+   "notiz": "klein und brauchbar",
+   "daten": "Gemma 3, Web-Dokumente, Code, Mathematik, 140 Sprachen",
+   "quelle": "https://ollama.com/library/gemma3"
+  },
+  {
+   "muster": "gemma3",
+   "groesse_b": 12,
+   "rang": 86,
+   "notiz": "ausgewogen",
+   "daten": "Gemma 3, Web-Dokumente, Code, Mathematik, 140 Sprachen",
+   "quelle": "https://ollama.com/library/gemma3"
+  },
+  {
+   "muster": "gemma3",
+   "groesse_b": 27,
+   "rang": 86,
+   "notiz": "stark, langsam",
+   "daten": "Gemma 3, Web-Dokumente, Code, Mathematik, 140 Sprachen",
+   "quelle": "https://ollama.com/library/gemma3"
+  },
+  {
+   "muster": "llama3.2",
+   "groesse_b": 3,
+   "rang": 60,
+   "notiz": "schnell, etwas geschwätzig",
+   "daten": "Meta Llama 3.2 3B, mehrsprachig (8 Sprachen inkl. Deutsch), Instruction-Tuning",
+   "quelle": "https://ollama.com/library/llama3.2"
+  },
+  {
+   "muster": "mistral-small3.2",
+   "groesse_b": 24,
+   "rang": 76,
+   "notiz": "gutes Instruction-Following, groß",
+   "daten": "Mistral Small 3.2, europäische/mehrsprachige Web-Dokumente",
+   "quelle": "https://ollama.com/library/mistral-small3.2"
+  },
+  {
+   "muster": "phi4",
+   "groesse_b": 14,
    "rang": 70,
-   "notiz": "Feintuning, Qualität unbekannt"
-  },
-  {
-   "muster": "qwen2.5-coder",
-   "rang": 55,
-   "notiz": "auf Code getrimmt, Prosa schwächer"
-  },
-  {
-   "muster": "qwen3-coder",
-   "rang": 55,
-   "notiz": "auf Code getrimmt, Prosa schwächer"
-  },
-  {
-   "muster": "qwen2.5:3b",
-   "rang": 50,
-   "notiz": "schnell, für einen Satz ausreichend"
-  },
-  {
-   "muster": "llama3.2:3b",
-   "rang": 48,
-   "notiz": "schnell, knapp"
-  },
-  {
-   "muster": "phi3.5",
-   "rang": 45,
-   "notiz": "klein und flott"
-  },
-  {
-   "muster": "llama3.2:1b",
-   "rang": 30,
-   "notiz": "nur als Notnagel"
-  },
-  {
-   "muster": "tinyllama",
-   "rang": 20,
-   "notiz": "zu schwach für Fachbegriffe"
+   "notiz": "englischlastig, Deutsch schwächer",
+   "daten": "Microsoft Phi-4, synthetische Lehrbuchdaten, überwiegend englisch",
+   "quelle": "https://ollama.com/library/phi4"
   }
  ]
 }

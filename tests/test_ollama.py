@@ -155,6 +155,91 @@ def test_echter_http_aufruf():
     return fehler_zahl
 
 
+def test_vorauswahl_im_repo_katalog():
+    print("Pre-selection in the repo catalog is size-aware")
+    katalog = ollama.katalog()
+    def rang(name, parameter=""):
+        eintrag = ollama._katalog_treffer(name, katalog, ollama._groesse_b({"name": name, "parameter": parameter}))
+        return (eintrag or {}).get("rang")
+    fehler = 0
+    fehler += pruefe(rang("qwen3.5:9b", "9.7B") == 88, "qwen3.5:9b has its own rank")
+    fehler += pruefe(rang("qwen3.5:4b", "4.0B") == 76, "qwen3.5:4b another one")
+    fehler += pruefe(rang("gemma4:e4b", "4.0B") == 74, "gemma4 e4b is read as 4B")
+    fehler += pruefe(rang("qwen2.5:14b", "14.8B") == 86, "qwen2.5:14b matches despite 14.8B")
+    fehler += pruefe(rang("irgendwas:7b", "7B") is None, "unknown model has no rank")
+    return fehler
+
+def test_eignung_listet_brauchbare():
+    print("Usable models for nrojb")
+    angeboten = [modell("qwen2.5:7b", "7.6B"), modell("qwen3.6:27b", "27B"),
+                 modell("foomodell:7b", "7B"), modell("qwen2.5:7b-cloud", "7.6B")]
+    liste = ollama.geeignet(angeboten, ollama.katalog(), hoechstens_b=12)
+    nach_name = {e["name"]: e for e in liste}
+    fehler = 0
+    fehler += pruefe(nach_name["qwen2.5:7b"]["brauchbar"], "qwen2.5:7b is usable")
+    fehler += pruefe(not nach_name["qwen3.6:27b"]["brauchbar"]
+                     and "limit" in nach_name["qwen3.6:27b"]["grund"],
+                     "27B is over the limit")
+    fehler += pruefe(not nach_name["foomodell:7b"]["brauchbar"]
+                     and "catalog" in nach_name["foomodell:7b"]["grund"],
+                     "unknown is not in the catalog")
+    fehler += pruefe(not nach_name["qwen2.5:7b-cloud"]["brauchbar"]
+                     and "local" in nach_name["qwen2.5:7b-cloud"]["grund"],
+                     "cloud is not local")
+    return fehler
+
+def test_auswahl_misst_antwortzeit():
+    print("Middle and smaller models answer one question; the fastest usable wins")
+    import http.server
+    import threading
+    import time as zeitmodul
+
+    antworten = {
+        "qwen2.5:3b": (0.05, "Ein offener Port ist ein Zugang, den jeder im Netz ansprechen kann."),
+        "qwen2.5:7b": (0.2, "Ein offener Port ist ein Dienst, der fuer Verbindungen aus dem Netz bereitsteht."),
+        "gemma4:e4b": (0.02, ""),
+    }
+
+    class Beantworter(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            laenge = int(self.headers.get("Content-Length") or 0)
+            anfrage = json.loads(self.rfile.read(laenge).decode("utf-8"))
+            name = anfrage.get("model")
+            warte, text = antworten.get(name, (0.05, "Ein offener Port ist ein Zugang."))
+            zeitmodul.sleep(warte)
+            roh = json.dumps({"response": text, "done": True}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(roh)))
+            self.end_headers()
+            self.wfile.write(roh)
+
+        def log_message(self, format, *args):  # noqa: A002
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Beantworter)
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    angeboten = [modell("qwen2.5:3b", "3.1B"), modell("gemma4:e4b", "4.0B"),
+                 modell("qwen2.5:7b", "7.6B"), modell("qwen3.5:9b", "9.7B")]
+    try:
+        gewaehlt, begruendung, tests, kandidaten = ollama.test_auswahl(
+            "127.0.0.1", port, angeboten, ollama.katalog(), hoechstens_b=12, timeout=5)
+    finally:
+        server.shutdown()
+
+    getestet = [t["modell"] for t in tests]
+    fehler = 0
+    fehler += pruefe(len(kandidaten) == 4, f"four usable candidates (waren {len(kandidaten)})")
+    fehler += pruefe("qwen3.5:9b" not in getestet, "the biggest usable model is not tested")
+    fehler += pruefe(getestet == ["qwen2.5:3b", "gemma4:e4b", "qwen2.5:7b"],
+                     f"smaller and middle ones are tested: {getestet}")
+    fehler += pruefe(gewaehlt and gewaehlt["name"] == "qwen2.5:3b",
+                     f"the smallest answering model wins: {gewaehlt}")
+    fehler += pruefe(all("sekunden" in t for t in tests), "each test carries its seconds")
+    fehler += pruefe("Antwort in" in begruendung, f"reason names the seconds: {begruendung}")
+    return fehler
+
 def test_kein_server():
     print("Kein Ollama erreichbar")
     modelle, fehler = ollama.modelle_holen("127.0.0.1", 9)   # Port 9: nichts lauscht
@@ -164,7 +249,9 @@ def test_kein_server():
 def haupt():
     fehler = (test_cloud_raus() + test_auswahl_rang() + test_groessengrenze() +
               test_unbekannt() + test_nur_cloud() + test_groesse_aus_name() +
-              test_echter_http_aufruf() + test_kein_server())
+              test_echter_http_aufruf() + test_vorauswahl_im_repo_katalog() +
+              test_eignung_listet_brauchbare() + test_auswahl_misst_antwortzeit() +
+              test_kein_server())
     print(f"\nBefunde: {fehler}")
     return 1 if fehler else 0
 

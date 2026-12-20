@@ -6,6 +6,7 @@
 
 let alleGruppen = [];
 let prueferStand = null;
+let ollamaStand = [];
 
 function esc(text) {
     return String(text == null ? '' : text)
@@ -142,12 +143,13 @@ const SEVERITY = {high: 'hoch', notice: 'Hinweis', ok: 'ohne Beanstandung'};
 function prueferZeichnen(filter) {
     const behaelter = document.getElementById('checker-liste');
     if (!behaelter) return;
-    const zeilen = ((prueferStand || {}).befunde || []).filter(b => {
+    const alle = [...((prueferStand || {}).befunde || []), ...(ollamaStand || [])];
+    const zeilen = alle.filter(b => {
         if (!filter) return true;
         return `${b.ip} ${b.target} ${b.check} ${b.text}`.toLowerCase().includes(filter);
     });
 
-    if (!prueferStand) {
+    if (!prueferStand && !(ollamaStand || []).length) {
         behaelter.innerHTML = '<div class="leer">Noch kein Prüfer-Lauf.</div>';
         return;
     }
@@ -156,8 +158,10 @@ function prueferZeichnen(filter) {
         return;
     }
 
-    const kopf = `Stand ${esc((prueferStand.stand || '').replace('T', ' '))} —
-        ${(prueferStand.hosts_geprueft || 0)} Hosts geprüft`;
+    const kopf = prueferStand
+        ? `Stand ${esc((prueferStand.stand || '').replace('T', ' '))} —
+        ${(prueferStand.hosts_geprueft || 0)} Hosts geprüft`
+        : 'Ollama-Funde';
     const html = zeilen.map(b => `<div class="pruef-zeile">
             <span class="target">${esc(b.target)}</span>
             <span class="check">${esc(b.check)}</span>
@@ -173,6 +177,7 @@ async function laden() {
         const daten = await antwort.json();
         alleGruppen = daten.gruppen || [];
         prueferStand = daten.checker || null;
+        ollamaStand = daten.ollama || [];
         kopfZeichnen(daten);
         listeZeichnen();
         if (!daten.stand) {

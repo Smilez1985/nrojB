@@ -190,6 +190,9 @@ class SharedData:
             "ai_ollama_auto": True,
             "ai_ollama_port": 11434,
             "ai_ollama_hoechstens_b": 32,
+            # Kandidaten vor der Wahl kurz antworten lassen (Antwortzeit zaehlt).
+            "ai_ollama_testen": True,
+            "ai_ollama_test_timeout_s": 25,
             "ref_width" :122 ,
             "ref_height" : 250,
             "epd_type": "epd2in13_V4",

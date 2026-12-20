@@ -132,9 +132,57 @@ def sammeln(verzeichnis=None, katalog=None, netz=False, cache=None):
         # getrennt von den CVE-Gruppen, weil sie eine andere Art Aussage sind:
         # eine Eigenschaft des Dienstes, kein Eintrag in einer Datenbank.
         "checker": _pruefer_stand(),
+        # Ollama discovery (ollama.py) keeps its own JSON; the open servers
+        # listed there are findings like any other and stand next to the checks.
+        "ollama": ollama_findings(),
         "hinweis": ("Einordnung ohne Netz: Versionsbereiche stammen aus dem "
                     "zuletzt geholten NVD-Index."),
     }
+
+OLLAMA_STATE = os.path.join(HIER, "data", "state", "ollama.json")
+
+def ollama_findings(pfad=None):
+    """An open Ollama from the discovery state as rows for the findings page.
+
+    Same shape as a checker finding: ip, target, check, severity, text,
+    measured. No network here - only what ollama.py already wrote down.
+    """
+    pfad = pfad or OLLAMA_STATE
+    try:
+        with open(pfad, encoding="utf-8") as datei:
+            daten = json.load(datei)
+    except Exception:
+        return []
+    rows = []
+    for fund in (daten.get("funde") or []):
+        if not isinstance(fund, dict):
+            continue
+        host = str(fund.get("host") or "").strip()
+        if not host:
+            continue
+        port = fund.get("port") or daten.get("port") or 11434
+        models = [str(m) for m in (fund.get("modelle") or []) if m]
+        usable = [str(m) for m in (fund.get("brauchbar") or []) if m]
+        tests = fund.get("tests") or []
+        chosen = fund.get("auswahl")
+        text = "Ollama answers without login"
+        if models:
+            names = ", ".join(models[:6]) + (" ..." if len(models) > 6 else "")
+            text += f" and offers {len(models)} model(s): {names}"
+        if usable:
+            text += f". Usable for nrojb: {len(usable)} ({', '.join(usable[:4])})"
+        if tests:
+            gemessen = ", ".join(f"{t.get('modell')} {t.get('sekunden')} s"
+                                 for t in tests if isinstance(t, dict))
+            text += f"; answered in: {gemessen}"
+        if chosen:
+            text += f". Chosen: {chosen}"
+        text += ". Anyone in the network can run models on it."
+        rows.append({"ip": host, "target": f"{host}:{port}", "check": "ollama",
+                     "severity": "notice", "text": text,
+                     "measured": {"models": models, "usable": usable,
+                                  "chosen": chosen, "tests": tests}})
+    return rows
 
 def _pruefer_stand():
     """Letzter Lauf von checker.py, so wie er auf der Platte liegt."""
@@ -250,6 +298,7 @@ def hole(verzeichnis=None, katalog=None):
     # Beim ersten Aufruf nach einem Neustart: letzte Rechnung von der Platte.
     return vorhanden if vorhanden is not None else (_lesen() or {
         "stand": None, "hosts": [], "gruppen": [], "zaehlung": {},
+        "checker": None, "ollama": [],
         "hinweis": "Erste Auswertung läuft.",
     })
 

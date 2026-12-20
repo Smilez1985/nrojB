@@ -371,6 +371,27 @@ interface, because it cannot be verified.
 Ollama needs no third path: it speaks the OpenAI schema at `/v1`. That is the
 same choice the Chimera project made, and it keeps one code path fewer.
 
+**Choosing a model in the network.** An Ollama the discovery found also
+answers which models it offers. Which of them is used is decided in three
+steps:
+
+1. **Pre-selection in the repo**: `ollama-modelle.json` lists families and
+   sizes that can write a short German sentence, each with its rank and a note
+   on the training data (researched on ollama.com/library, 20.12.2026). Cloud
+   and embedding models are excluded; sizes are matched against the offered
+   model (nominal or reported parameter count).
+2. **Usable for nrojb**: local, known in the catalog, size within
+   `ai_ollama_hoechstens_b`. Every model that drops out gets its reason.
+3. **One short answer as a test**: the usable models are sorted by size; the
+   biggest of them is left out, the smaller and middle ones (at most three)
+   get one German question ("explain an open port in one sentence"), and the
+   answer time is measured. The smallest model that answered properly wins -
+   nrojb needs one sentence, and every extra billion parameters is waiting
+   time in front of the user. No answer -> no choice, and the finding says so.
+
+The test is a model call and can be switched off (`ai_ollama_testen`, default
+on, timeout `ai_ollama_test_timeout_s`); without it the catalog rank decides.
+
 **Guard rails, not preferences:**
 
 - Off by default. Enabled per device, with a model name and a key the user
@@ -473,6 +494,15 @@ three levels of their own: `hoch` (dringend), `hinweis`, `ok`.
 
 `ok` is written down on purpose. A run that lists only problems looks like a
 quiet network even when nothing was checked.
+
+**Findings from discovery, not only from a check.** The Ollama discovery
+(`ollama.py`) keeps its own state (`data/state/ollama.json`). An open Ollama
+there is a finding like any other: `findings.py` turns each stored `funde`
+entry into a row of the same shape (`ip`, `target`, `check: ollama`,
+`severity: notice`, text naming the offered models) and the findings page shows
+it next to the checks without CVE. Reading the state only - the page never
+scans the network itself. The text says what was measured: the API answers
+without a login; it does not claim the owner knows.
 
 ### DNS: two questions, and what they do not say
 

@@ -21,6 +21,7 @@ Aufruf wird protokolliert. Nur ein Satz, kein Training, keine Datenweitergabe.
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 
@@ -98,14 +99,35 @@ def _groesse_b(modell):
     if treffer:
         wert = float(treffer.group(1))
         return wert if treffer.group(2).upper() == "B" else wert / 1000.0
-    treffer = re.search(r"[:\-_](\d+(?:\.\d+)?)b(?:\b|[-:])", str(modell.get("name") or "").lower())
+    name = str(modell.get("name") or "").lower()
+    treffer = re.search(r"[:\-_](\d+(?:\.\d+)?)b(?:\b|[-:])", name)
+    if treffer:
+        return float(treffer.group(1))
+    # Gemma names its small models by effective size: e2b, e4b.
+    treffer = re.search(r"[:\-_]e(\d+(?:\.\d+)?)b(?:\b|[-:])", name)
     return float(treffer.group(1)) if treffer else None
 
 
-def _katalog_treffer(name, katalog_daten):
+def _katalog_treffer(name, katalog_daten, groesse=None):
+    """The catalog entry for a model name.
+
+    Two shapes: size-aware entries (family muster plus groesse_b; the name is
+    matched by family and the parameter size), and the older prefix form
+    (muster is the whole name prefix).
+    """
     name = str(name or "").lower()
+    if groesse is None:
+        groesse = _groesse_b({"name": name})
     for eintrag in katalog_daten.get("modelle", []):
-        if name.startswith(str(eintrag.get("muster", "")).lower()):
+        muster = str(eintrag.get("muster", "")).lower()
+        if "groesse_b" in eintrag:
+            familie = muster.split(":")[0]
+            if (name.startswith(familie) and groesse is not None
+                    and abs(float(eintrag["groesse_b"]) - groesse)
+                    <= 0.15 * float(eintrag["groesse_b"]) + 0.35):
+                return eintrag
+            continue
+        if name.startswith(muster):
             return eintrag
     return None
 
@@ -133,7 +155,7 @@ def waehlen(angeboten, katalog_daten=None, hoechstens_b=12.0, unbekannte_erlaube
         elif groesse > hoechstens_b:
             geprueft.append(f"{name}: {groesse:g}B über der Grenze {hoechstens_b:g}B")
             continue
-        eintrag = _katalog_treffer(name, katalog_daten)
+        eintrag = _katalog_treffer(name, katalog_daten, groesse)
         if eintrag is None:
             if not unbekannte_erlauben:
                 geprueft.append(f"{name}: nicht im Katalog")
@@ -150,7 +172,7 @@ def waehlen(angeboten, katalog_daten=None, hoechstens_b=12.0, unbekannte_erlaube
         groesse = _groesse_b(modell)
         if groesse is not None and groesse > hoechstens_b:
             continue
-        eintrag = _katalog_treffer(modell.get("name"), katalog_daten)
+        eintrag = _katalog_treffer(modell.get("name"), katalog_daten, groesse)
         if eintrag is None and not unbekannte_erlauben:
             continue
         rang = (eintrag or {}).get("rang", 10)
@@ -165,6 +187,106 @@ def waehlen(angeboten, katalog_daten=None, hoechstens_b=12.0, unbekannte_erlaube
                    f"{', ' + str(eintrag.get('notiz')) if eintrag and eintrag.get('notiz') else ''})")
     return modell, begruendung, geprueft
 
+
+def geeignet(angeboten, katalog_daten=None, hoechstens_b=12.0, unbekannte_erlauben=False):
+    """Which offered models are usable for nrojb: local, known, small enough.
+
+    Each entry says why it is usable or not, so the list can be shown as is.
+    Rank and note come from the catalog - it is the pre-selection of models
+    that can write a short German sentence at all.
+    """
+    katalog_daten = katalog_daten or katalog()
+    liste = []
+    for modell in angeboten or []:
+        name = modell.get("name") or "?"
+        groesse = _groesse_b(modell)
+        eintrag = _katalog_treffer(name, katalog_daten, groesse)
+        if not ist_lokal(modell, katalog_daten):
+            grund = "not local (cloud or remote model)"
+        elif groesse is None:
+            grund = "size unknown"
+        elif groesse > hoechstens_b:
+            grund = f"{groesse:g}B over the limit of {hoechstens_b:g}B"
+        elif eintrag is None and not unbekannte_erlauben:
+            grund = "not in the catalog"
+        else:
+            grund = ""
+        liste.append({"name": name, "groesse_b": groesse,
+                      "rang": (eintrag or {}).get("rang"),
+                      "notiz": (eintrag or {}).get("notiz", ""),
+                      "brauchbar": grund == "", "grund": grund})
+    return liste
+
+PROBE_PROMPT = ("Erkläre in genau einem kurzen deutschen Satz: "
+                "Was ist ein offener Netzwerkport?")
+
+def _http_post(url, daten, timeout=25):
+    """POST JSON without a third-party package. Returns (dict|None, error)."""
+    import urllib.error
+    import urllib.request
+    koerper = json.dumps(daten).encode("utf-8")
+    anfrage = urllib.request.Request(url, data=koerper, method="POST",
+                                     headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(anfrage, timeout=timeout) as antwort:
+            roh = antwort.read(MAX_ANTWORT_BYTES)
+        return json.loads(roh.decode("utf-8", "replace")), ""
+    except urllib.error.HTTPError as fehler:
+        return None, f"HTTP {fehler.code}"
+    except (urllib.error.URLError, OSError, TimeoutError) as fehler:
+        return None, str(fehler)[:80]
+    except ValueError as fehler:
+        return None, f"no JSON answer: {fehler}"
+
+def kurztest(host, port, modelle, timeout=25, prompt=PROBE_PROMPT):
+    """Let each candidate answer one short German question and time it.
+
+    A model that cannot write one usable German sentence is no help, however
+    high its rank - and the answer time is what the user feels. Only the
+    candidates that already passed the catalog filter are asked.
+    """
+    ergebnisse = []
+    for name in modelle:
+        beginn = time.time()
+        antwort, fehler = _http_post(
+            f"http://{host}:{port}/api/generate",
+            {"model": name, "prompt": prompt, "stream": False}, timeout)
+        sekunden = round(time.time() - beginn, 2)
+        text = str((antwort or {}).get("response") or "").strip()
+        tauglich = bool(text) and len(text.split()) >= 4
+        ergebnisse.append({"modell": name, "sekunden": sekunden,
+                           "antwort": text[:240], "tauglich": tauglich,
+                           "fehler": fehler or ("" if tauglich else "answer too short or empty")})
+    return ergebnisse
+
+def test_auswahl(host, port, angeboten, katalog_daten=None, hoechstens_b=12.0,
+                 timeout=25, prompt=PROBE_PROMPT):
+    """Pick from the usable models by a quick real answer.
+
+    Order: filter through the catalog (geeignet), sort by size, leave out the
+    biggest of them, test the smaller and middle ones (at most three). For
+    nrojb's one sentence the smallest one that answers properly wins - every
+    extra billion parameters costs waiting time in front of the user.
+
+    Returns (chosen_model | None, reason, tested list, candidates list).
+    """
+    kandidaten = [k for k in geeignet(angeboten, katalog_daten, hoechstens_b) if k["brauchbar"]]
+    kandidaten.sort(key=lambda k: (k["groesse_b"] if k["groesse_b"] is not None else 99, k["name"]))
+    getestet_liste = kandidaten[:-1] if len(kandidaten) > 1 else kandidaten
+    getestet_liste = getestet_liste[:3]
+    if not getestet_liste:
+        return None, "no usable model to test", [], kandidaten
+    tests = kurztest(host, port, [k["name"] for k in getestet_liste], timeout, prompt)
+    nach_name = {k["name"]: k for k in getestet_liste}
+    tauglich = [t for t in tests if t["tauglich"]]
+    if not tauglich:
+        return None, "none of the tested models answered properly", tests, kandidaten
+    bester = min(tauglich, key=lambda t: t["sekunden"])
+    eintrag = nach_name.get(bester["modell"], {})
+    modell = {"name": bester["modell"]}
+    begruendung = (f"{bester['modell']} gewählt (Rang {eintrag.get('rang')}, "
+                   f"Antwort in {bester['sekunden']} s)")
+    return modell, begruendung, tests, kandidaten
 
 def netz_aus(netkb_datei):
     """Das /24 aus der NetKB ableiten - oder die gesehenen Hosts, wenn es nicht geht."""
@@ -203,11 +325,14 @@ def offene_ports(ips, port=STANDARD_PORT, timeout=0.8, arbeitnehmer=64):
         return [a for a in pool.map(probe, ips) if a]
 
 
-def finden(hosts, port=STANDARD_PORT, timeout=2, hoechstens=8, hoechstens_b=32.0):
+def finden(hosts, port=STANDARD_PORT, timeout=2, hoechstens=8, hoechstens_b=32.0,
+           testen=False, test_timeout=25):
     """Ollama-Server unter den Hosts suchen. Rückgabe: Liste brauchbarer Funde.
 
-    Short und ohne Anmeldung: ein GET auf /api/tags. Kein Banner-Grab, kein
-    Modell-Aufruf, keine Änderung am fremden Dienst.
+    First read-only: a GET on /api/tags per host, no banner grab, no change.
+    With testen=True the usable candidates (catalog-filtered, smaller and
+    middle ones) get one short German question and their answer time is
+    measured - that is a model call and only happens when asked for.
     """
     treffer = []
     # Alle pruefen, erst die Antwortenden ausfragen. Der Deckel gilt fuer die
@@ -218,14 +343,22 @@ def finden(hosts, port=STANDARD_PORT, timeout=2, hoechstens=8, hoechstens_b=32.0
         modelle, fehler = modelle_holen(host, port, timeout)
         if fehler or not modelle:
             continue
-        gewaehlt, begruendung, _geprueft = waehlen(modelle, hoechstens_b=hoechstens_b)
-        treffer.append({
-            "host": host,
-            "port": port,
-            "modelle": [m["name"] for m in modelle],
-            "auswahl": gewaehlt["name"] if gewaehlt else None,
-            "begruendung": begruendung,
-        })
+        fund = {"host": host, "port": port,
+                "modelle": [m["name"] for m in modelle]}
+        if testen:
+            gewaehlt, begruendung, tests, kandidaten = test_auswahl(
+                host, port, modelle, hoechstens_b=hoechstens_b, timeout=test_timeout)
+            fund["auswahl"] = gewaehlt["name"] if gewaehlt else None
+            fund["begruendung"] = begruendung
+            fund["brauchbar"] = [k["name"] for k in kandidaten]
+            fund["tests"] = tests
+        else:
+            gewaehlt, begruendung, _geprueft = waehlen(modelle, hoechstens_b=hoechstens_b)
+            fund["auswahl"] = gewaehlt["name"] if gewaehlt else None
+            fund["begruendung"] = begruendung
+            fund["brauchbar"] = [k["name"] for k in geeignet(modelle, hoechstens_b=hoechstens_b)
+                                 if k["brauchbar"]]
+        treffer.append(fund)
     return treffer
 
 
@@ -250,7 +383,8 @@ def host_liste(netkb_datei, hoechstens=32):
     return hosts
 
 
-def aktualisieren(zustaende, konfiguration=None, hoechstens_b=None, timeout=2):
+def aktualisieren(zustaende, konfiguration=None, hoechstens_b=None, timeout=2,
+                  testen=None, test_timeout=None):
     """Suchen, wählen, Ergebnis ablegen. Rückgabe: der abgelegte Stand.
 
     Die Größengrenze kommt aus der Konfiguration (`ai_ollama_hoechstens_b`): Sie
@@ -264,7 +398,15 @@ def aktualisieren(zustaende, konfiguration=None, hoechstens_b=None, timeout=2):
             hoechstens_b = float(konfiguration.get("ai_ollama_hoechstens_b", 32) or 32)
         except (TypeError, ValueError):
             hoechstens_b = 32.0
-    funde = finden(zustaende, port, timeout, hoechstens_b=hoechstens_b)
+    if testen is None:
+        testen = bool(konfiguration.get("ai_ollama_testen", True))
+    if test_timeout is None:
+        try:
+            test_timeout = float(konfiguration.get("ai_ollama_test_timeout_s", 25) or 25)
+        except (TypeError, ValueError):
+            test_timeout = 25.0
+    funde = finden(zustaende, port, timeout, hoechstens_b=hoechstens_b,
+                   testen=testen, test_timeout=test_timeout)
 
     brauchbar = [f for f in funde if f.get("auswahl")]
     daten = {
