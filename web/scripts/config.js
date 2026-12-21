@@ -381,3 +381,32 @@ function toggleConfigToolbar() {
 
     }
 }
+
+// Web-Login aendern: der Endpunkt schreibt in config/local.json (eine Quelle),
+// das aktuelle Passwort wird noch einmal verlangt.
+async function changeLogin() {
+    const status = document.getElementById('login-status');
+    const current = document.getElementById('login-current').value;
+    const neu = document.getElementById('login-new').value;
+    const confirm = document.getElementById('login-confirm').value;
+    status.textContent = '...';
+    status.style.color = '#ddd';
+    try {
+        const antwort = await fetch('/config/password', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({current: current, new: neu, confirm: confirm})
+        });
+        const daten = await antwort.json();
+        status.textContent = daten.message || (antwort.ok ? 'ok' : 'error');
+        status.style.color = antwort.ok ? '#9be0ae' : '#e08a8a';
+        if (antwort.ok) {
+            document.getElementById('login-current').value = '';
+            document.getElementById('login-new').value = '';
+            document.getElementById('login-confirm').value = '';
+        }
+    } catch (fehler) {
+        status.textContent = 'not reachable: ' + fehler;
+        status.style.color = '#e08a8a';
+    }
+}

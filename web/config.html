@@ -60,6 +60,16 @@
     <div class="config-container">
         <form class="config-form"></form>
     </div>
+    <div class="config-container" style="margin-top:16px; padding:10px; border:1px solid #444; border-radius:4px;">
+        <h3 style="margin:0 0 8px; font-size:14px;">Web login</h3>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-family:monospace; font-size:12px;">
+            <input type="password" id="login-current" placeholder="current password" autocomplete="current-password" style="background:#111; color:#ddd; border:1px solid #444; padding:5px;">
+            <input type="password" id="login-new" placeholder="new password (min. 8)" autocomplete="new-password" style="background:#111; color:#ddd; border:1px solid #444; padding:5px;">
+            <input type="password" id="login-confirm" placeholder="repeat new password" autocomplete="new-password" style="background:#111; color:#ddd; border:1px solid #444; padding:5px;">
+            <button type="button" onclick="changeLogin()" style="background:#222; color:#ddd; border:1px solid #555; padding:6px 10px; font-family:monospace; cursor:pointer;">Change password</button>
+            <span id="login-status"></span>
+        </div>
+    </div>
     <div id="wifi-panel" class="wifi-panel">
         <div class="wifi-panel-header">
             <h3>Available Wi-Fi Networks</h3>

@@ -160,6 +160,13 @@ reaches the server can drive the device (`/reboot`, `/shutdown`,
    machine. The order is part of the concept, not a preference.
 5. **No secrets in the repository.** Passwords, keys and home-network addresses
    belong to the install on the device, not to a file that gets pushed.
+6. **The login is changed where it is used.** The config page has a small
+   password form (`POST /config/password`, behind the same Basic auth): it
+   asks for the current password again, requires at least 8 characters and a
+   repeated entry, refuses the user name as password, and writes only
+   `web_auth_password` into `config/local.json` (atomic, mode 0600) - the same
+   file the login reads. The running config is updated at once, so the next
+   request already needs the new password.
 
 ## 5. Self-protection
 A device scanning the network it sits in has to exclude itself. Two locks

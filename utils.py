@@ -1013,6 +1013,75 @@ method=auto
         subprocess.Popen(['sudo', 'chmod', '600', config_path]).communicate()
         subprocess.Popen(['sudo', 'nmcli', 'connection', 'reload']).communicate()
 
+    def change_password(self, handler):
+        """Set the web login password from the web interface.
+
+        config/local.json stays the one source of truth (device-local, never
+        committed). The current password is checked again, the new one must be
+        at least 8 characters and repeated; nothing else in local.json changes.
+        """
+        import hmac
+        import tempfile
+
+        def senden(code, message, status="error"):
+            roh = json.dumps({"status": status, "message": message}).encode("utf-8")
+            handler.send_response(code)
+            handler.send_header("Content-type", "application/json; charset=utf-8")
+            handler.send_header("Cache-Control", "no-store")
+            handler.send_header("Content-Length", str(len(roh)))
+            handler.end_headers()
+            handler.wfile.write(roh)
+
+        try:
+            length = int(handler.headers.get("Content-Length") or 0)
+            params = json.loads(handler.rfile.read(length).decode("utf-8"))
+            if not isinstance(params, dict):
+                raise ValueError("not an object")
+        except Exception:
+            return senden(400, "invalid request")
+        current = str(params.get("current") or "")
+        new = str(params.get("new") or "")
+        confirm = str(params.get("confirm") or "")
+        cfg = self.shared_data.config or {}
+        stored = str(cfg.get("web_auth_password") or "")
+        if not hmac.compare_digest(current, stored):
+            return senden(403, "current password is wrong")
+        if len(new) < 8:
+            return senden(400, "the new password must be at least 8 characters")
+        if new != confirm:
+            return senden(400, "the new password was not repeated the same")
+        if new == current:
+            return senden(400, "the new password equals the current one")
+        if new.lower() == str(cfg.get("web_auth_user") or "").lower():
+            return senden(400, "the password must not be the user name")
+        path = getattr(self.shared_data, "local_config_json", None)
+        if not path:
+            return senden(500, "no local configuration path")
+        try:
+            local = {}
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as datei:
+                    local = json.load(datei)
+                if not isinstance(local, dict):
+                    local = {}
+            local["web_auth_password"] = new
+            folder = os.path.dirname(path) or "."
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=folder,
+                                             delete=False) as temp:
+                json.dump(local, temp, indent=2, ensure_ascii=False)
+                temp_name = temp.name
+            os.chmod(temp_name, 0o600)
+            os.replace(temp_name, path)
+        except Exception as fehler:
+            self.logger.error(f"Could not save the new web password: {fehler}")
+            return senden(500, "the new password could not be saved")
+        self.shared_data.config["web_auth_password"] = new
+        lokal = getattr(self.shared_data, "_lokal", None)
+        if isinstance(lokal, dict):
+            lokal["web_auth_password"] = new
+        self.logger.info("Web login password changed")
+        return senden(200, "password changed - use it from the next request on", "success")
+
     def save_configuration(self, handler):
         try:
             content_length = int(handler.headers['Content-Length'])

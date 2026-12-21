@@ -40,10 +40,6 @@ full of `[x]` claims "nothing open" after a year and is wrong.
 ## Later
 
 
-- [ ] **Change the login from the web interface**
-      Today the password is set on the device. It should be settable where it is
-      used, without gaining a second source of truth for the config.
-
 - [ ] **Remote access over Tailscale**
       Only after the login is verified. An unauthenticated `/reboot` behind a
       tailnet is worse than one on the local network.

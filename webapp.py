@@ -206,6 +206,8 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
             self.web_utils.entscheide_reaktion(self)
         elif self.path == '/save_config':
             self.web_utils.save_configuration(self)
+        elif self.path == '/config/password':
+            self.web_utils.change_password(self)
         elif self.path == '/connect_wifi':
             self.web_utils.connect_wifi(self)
             self.shared_data.wifichanged = True  # Set the flag when Wi-Fi is connected
