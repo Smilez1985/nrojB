@@ -172,7 +172,8 @@ def test_auth_methods():
     failures += check(any(line["severity"] == "ok" and "does not offer password" in line["text"]
                           for line in lines),
                       "publickey only is an ok")
-    lines = nsecheck.findings({"reachable": True, "algos": {}, "auth_methods": None})
+    lines = nsecheck.findings({"reachable": True, "tool": True, "algos": {},
+                               "auth_methods": None})
     failures += check(any("could not be read" in line["text"] for line in lines),
                       "a missing ssh-auth-methods answer is named")
     return failures
