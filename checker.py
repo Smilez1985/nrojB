@@ -23,6 +23,7 @@ from datetime import datetime
 
 import discover
 import dnscheck
+import mqttcheck
 import nsecheck
 import smbcheck
 import smbguest
@@ -35,6 +36,8 @@ ABLAGE = os.path.join(HIER, "data", "state", "checker.json")
 SMB_PORT = "445"
 # SNMP: read with the default community "public" - the standard first question.
 SNMP_PORT = "161"
+# MQTT: an anonymous CONNECT and one read of $SYS/broker/version.
+MQTT_PORT = "1883"
 # Namensdienste: der Port allein sagt nichts, die Antwort schon. Geprueft wird
 # nur, wo der Scan 53 offen gesehen hat.
 DNS_PORT = "53"
@@ -119,6 +122,15 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
                                "measured": {"guest": gast.get("guest"),
                                             "shares": gast.get("shares"),
                                             "tool": gast.get("tool")}})
+
+    if not nur_web and MQTT_PORT in offen:
+        ergebnis = mqttcheck.probe(ip, int(MQTT_PORT), timeout=max(2, timeout // 2))
+        for zeile in mqttcheck.findings(ergebnis):
+            zeilen.append({"ip": ip, "target": f"{ip}:{MQTT_PORT}",
+                           "check": zeile["check"], "severity": zeile["severity"],
+                           "text": zeile["text"],
+                           "measured": {"anonymous": ergebnis.get("connected"),
+                                        "value": ergebnis.get("value") or ""}})
 
     if not nur_web and SNMP_PORT in offen:
         ergebnis = snmpcheck.probe(ip, int(SNMP_PORT), timeout=max(2, timeout // 2))

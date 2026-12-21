@@ -27,10 +27,10 @@ full of `[x]` claims "nothing open" after a year and is wrong.
       In use: `delv` (dnscheck, where the two DNSSEC probes disagree),
       `smbclient` (smbguest, guest login; allowed by the owner 19.12.2026, list
       only) and `snmpget` (snmpcheck, one read with the default community
-      `public`, sysDescr/sysName). Still open: `ssh-audit` as a second opinion
-      on SSH algorithms, `mosquitto-clients` (MQTT without login), `arp-scan`
-      (inventory without ICMP). Next step: `mosquitto-clients` for MQTT on the
-      open 1883/8883.
+      `public`, sysDescr/sysName). MQTT is asked directly by `mqttcheck.py`.
+      Still open: `ssh-audit` as a second opinion on SSH algorithms, `arp-scan`
+      (inventory without ICMP). Next step: `arp-scan` for an inventory that
+      does not depend on ICMP.
 
 - [ ] **Close the gap on the device, not describe it**
       `uuo` says a run was fine while a daemon keeps the old library in memory.

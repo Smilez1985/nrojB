@@ -61,9 +61,10 @@ code: it says what this project is *not*, and every rule in it was paid for.
 - **Non-invasive checks** (`checker.py`, every 30 minutes): SMB signing, SMBv1
   acceptance, anonymous guest login (share list only, allowed by the owner),
   TLS versions and certificates, web security headers, DNS recursion / DNSSEC
-  with a `delv` second opinion / rebinding per range, SSH algorithm lists and
-  strict-kex. Everything is a handshake, a header or a negotiation — no
-  credential login, no payload, no write.
+  with a `delv` second opinion / rebinding per range, SSH algorithm lists,
+  strict-kex and login methods, HTTP methods, SNMP with the default community,
+  anonymous MQTT access. Everything is a handshake, a header or a negotiation —
+  no credential login, no payload, no write.
 - **Discovery beyond the port scan**: mDNS and SSDP questions name devices and
   services the scan does not list (Matter, printers, NAS shares, UPnP routers).
 - **An open Ollama** is reported as a finding; a model can add one explanatory

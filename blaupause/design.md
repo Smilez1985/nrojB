@@ -474,6 +474,7 @@ handshake, a header or a negotiation - things a browser does on every visit.
 | HTTP | status, `Server`, security headers, whether a password field is served | that a login page is *weak* - only that one exists |
 | SMB | signing required, SMB1 accepted, guest login allowed | that shares hold secrets |
 | SNMP | answers one read with the default community `public`, sysDescr/sysName | anything about write access or other communities |
+| MQTT | anonymous CONNECT accepted, `$SYS/broker/version` value | what else can be read or written by a stranger |
 | DNS | recursion from a stranger, DNSSEC validation | that a resolver is trustworthy |
 
 Rules that follow from this:
@@ -660,15 +661,23 @@ an `ok`; PUT, DELETE, TRACE or CONNECT stand out as a `notice` (PUT/DELETE can
 change content, TRACE echoes headers, CONNECT can act as a proxy); an empty
 answer is named as not checked.
 
+**MQTT without a login** is asked directly, without a tool: `mqttcheck.py`
+builds the few MQTT 3.1.1 bytes itself - CONNECT with a clean session and no
+credentials, SUBSCRIBE to exactly one `$SYS` topic (`$SYS/broker/version`),
+one PUBLISH read, DISCONNECT. No publish, no other topic, no login. CONNACK 0
+is a `notice` (with the version value when it arrives), a refusal (CONNACK
+1-5, e.g. 5 not authorised) is `ok`; silence is a `notice` that says nothing
+was checked. The checker asks it where port 1883 is open.
+
 **2. Small tools for what we cannot measure ourselves** (all in Debian trixie,
 arm64). In use: `delv` (`bind9-dnsutils`) validates DNSSEC *itself* instead of
 believing a resolver's verdict — what the flapping FRITZ!Box result showed we
 need; `smbclient` (already installed) reads the guest login and share list;
 `snmpget` (`snmp`/net-snmp-tools) asks port 161 one read with the default
 community `public` (sysDescr/sysName) — read only, no walk, no write.
+MQTT is asked directly (`mqttcheck.py`, no mosquitto-clients needed).
 Still candidates: `ssh-audit` for a second opinion on KEX/MAC/strict-kex;
-`mosquitto-clients` for MQTT without login; `arp-scan` for an inventory that
-does not depend on ICMP. mDNS is asked directly (`discover.py`) —
+`arp-scan` for an inventory that does not depend on ICMP. mDNS is asked directly (`discover.py`) —
 `avahi-utils` is not needed for it.
 
 **3. Tools that close a gap instead of describing it.** `needrestart -b` says
