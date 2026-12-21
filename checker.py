@@ -26,12 +26,15 @@ import dnscheck
 import nsecheck
 import smbcheck
 import smbguest
+import snmpcheck
 import webcheck
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 ABLAGE = os.path.join(HIER, "data", "state", "checker.json")
 
 SMB_PORT = "445"
+# SNMP: read with the default community "public" - the standard first question.
+SNMP_PORT = "161"
 # Namensdienste: der Port allein sagt nichts, die Antwort schon. Geprueft wird
 # nur, wo der Scan 53 offen gesehen hat.
 DNS_PORT = "53"
@@ -116,6 +119,16 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
                                "measured": {"guest": gast.get("guest"),
                                             "shares": gast.get("shares"),
                                             "tool": gast.get("tool")}})
+
+    if not nur_web and SNMP_PORT in offen:
+        ergebnis = snmpcheck.probe(ip, int(SNMP_PORT), timeout=max(2, timeout // 2))
+        for zeile in snmpcheck.findings(ergebnis):
+            zeilen.append({"ip": ip, "target": f"{ip}:{SNMP_PORT}",
+                           "check": zeile["check"], "severity": zeile["severity"],
+                           "text": zeile["text"],
+                           "measured": {"sys_descr": ergebnis.get("sys_descr"),
+                                        "sys_name": ergebnis.get("sys_name"),
+                                        "tool": ergebnis.get("tool")}})
 
     if not nur_web and DNS_PORT in offen:
         ergebnis = dnscheck.probe(ip, timeout=timeout)

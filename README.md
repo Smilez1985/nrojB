@@ -77,8 +77,9 @@ code: it says what this project is *not*, and every rule in it was paid for.
 A Raspberry Pi (a Zero 2 W is what this was built on), Debian-based, `nmap`,
 Python 3.13 and the packages in `requirements.txt`. The checks use `nmap`'s
 `safe` script category and, where present, small CLI tools (`delv` for the
-DNSSEC second opinion, `smbclient` for the guest login); a missing tool is
-reported as a finding, never skipped silently.
+DNSSEC second opinion, `smbclient` for the guest login, `snmpget` for the
+default-community SNMP read); a missing tool is reported as a finding, never
+skipped silently.
 
 ## Where this comes from
 

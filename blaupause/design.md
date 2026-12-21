@@ -473,6 +473,7 @@ handshake, a header or a negotiation - things a browser does on every visit.
 | TLS | negotiated version and cipher, certificate expiry, self-signed, SAN | that the service is safe because it speaks TLS 1.3 |
 | HTTP | status, `Server`, security headers, whether a password field is served | that a login page is *weak* - only that one exists |
 | SMB | signing required, SMB1 accepted, guest login allowed | that shares hold secrets |
+| SNMP | answers one read with the default community `public`, sysDescr/sysName | anything about write access or other communities |
 | DNS | recursion from a stranger, DNSSEC validation | that a resolver is trustworthy |
 
 Rules that follow from this:
@@ -662,11 +663,13 @@ answer is named as not checked.
 **2. Small tools for what we cannot measure ourselves** (all in Debian trixie,
 arm64). In use: `delv` (`bind9-dnsutils`) validates DNSSEC *itself* instead of
 believing a resolver's verdict — what the flapping FRITZ!Box result showed we
-need; `smbclient` (already installed) reads the guest login and share list.
+need; `smbclient` (already installed) reads the guest login and share list;
+`snmpget` (`snmp`/net-snmp-tools) asks port 161 one read with the default
+community `public` (sysDescr/sysName) — read only, no walk, no write.
 Still candidates: `ssh-audit` for a second opinion on KEX/MAC/strict-kex;
-`snmp` for the open port 161 nobody has looked at; `mosquitto-clients` for MQTT
-without login; `arp-scan` for an inventory that does not depend on ICMP.
-mDNS is asked directly (`discover.py`) — `avahi-utils` is not needed for it.
+`mosquitto-clients` for MQTT without login; `arp-scan` for an inventory that
+does not depend on ICMP. mDNS is asked directly (`discover.py`) —
+`avahi-utils` is not needed for it.
 
 **3. Tools that close a gap instead of describing it.** `needrestart -b` says
 which services still run old libraries — the exact hole where an update looks

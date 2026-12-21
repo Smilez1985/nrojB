@@ -55,7 +55,7 @@ apt-get update -qq
 apt-get install -y --no-install-recommends \
     git python3 python3-venv python3-dev python3-pip build-essential \
     libffi-dev libssl-dev libjpeg-dev zlib1g-dev libopenjp2-7 lsof \
-    nmap smbclient fonts-dejavu-core ca-certificates curl \
+    nmap smbclient snmp fonts-dejavu-core ca-certificates curl \
     logrotate iproute2 freerdp3-x11 \
     python3-lgpio python3-spidev python3-gpiozero
 

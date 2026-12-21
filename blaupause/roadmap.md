@@ -24,12 +24,13 @@ full of `[x]` claims "nothing open" after a year and is wrong.
       check, always `safe` only, wording ours.
 
 - [ ] **Small tools for what we cannot measure ourselves**
-      In use: `delv` (dnscheck, where the two DNSSEC probes disagree) and
+      In use: `delv` (dnscheck, where the two DNSSEC probes disagree),
       `smbclient` (smbguest, guest login; allowed by the owner 19.12.2026, list
-      only). Still open: `ssh-audit` as a second opinion on SSH algorithms,
-      `snmp` (port 161 is open and unlooked), `mosquitto-clients` (MQTT
-      without login), `arp-scan` (inventory without ICMP). Next step: `snmp`
-      for the devices that answer on 161.
+      only) and `snmpget` (snmpcheck, one read with the default community
+      `public`, sysDescr/sysName). Still open: `ssh-audit` as a second opinion
+      on SSH algorithms, `mosquitto-clients` (MQTT without login), `arp-scan`
+      (inventory without ICMP). Next step: `mosquitto-clients` for MQTT on the
+      open 1883/8883.
 
 - [ ] **Close the gap on the device, not describe it**
       `uuo` says a run was fine while a daemon keeps the old library in memory.
