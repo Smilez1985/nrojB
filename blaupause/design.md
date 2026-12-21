@@ -652,6 +652,13 @@ authentication offered is a `notice` (passwords can be guessed without a
 footprint); publickey only is `ok`; an answer that never arrived is named as
 not checked, never skipped.
 
+For the web surfaces it runs `http-methods` once per host, on the first open
+port of the web list (one nmap call keeps the 30-minute checker cheap). The
+answer is the list of allowed methods: GET/HEAD/OPTIONS/POST are ordinary and
+an `ok`; PUT, DELETE, TRACE or CONNECT stand out as a `notice` (PUT/DELETE can
+change content, TRACE echoes headers, CONNECT can act as a proxy); an empty
+answer is named as not checked.
+
 **2. Small tools for what we cannot measure ourselves** (all in Debian trixie,
 arm64). In use: `delv` (`bind9-dnsutils`) validates DNSSEC *itself* instead of
 believing a resolver's verdict — what the flapping FRITZ!Box result showed we

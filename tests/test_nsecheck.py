@@ -179,13 +179,83 @@ def test_auth_methods():
     return failures
 
 
+XML_HTTP = '''<?xml version="1.0" encoding="UTF-8"?>
+<nmaprun scanner="nmap" args="nmap" start="0" version="7.95" xmloutputversion="1.05">
+<host><status state="up"/><address addr="192.0.2.11" addrtype="ipv4"/>
+<ports><port protocol="tcp" portid="80"><state state="open"/>
+<service name="http" method="table" conf="3"/>
+<script id="http-methods" output="...">
+<table key="Supported Methods">{elems}</table>
+</script></port></ports></host></nmaprun>
+'''
+
+def xml_http(methods):
+    elems = "".join(f"<elem>{m}</elem>" for m in methods)
+    return XML_HTTP.format(elems=elems)
+
+def test_http_methods():
+    """http-methods: common methods are ok, write methods are a notice."""
+    failures = 0
+    data = nsecheck.parse(xml_http(["GET", "HEAD", "POST", "OPTIONS"]))
+    failures += check(data["scripts"]["http-methods"]["Supported Methods"]
+                      == ["GET", "HEAD", "POST", "OPTIONS"],
+                      "the method list is read from the XML")
+    result = {"host": "192.0.2.11", "port": 80, "reachable": True, "error": "",
+              "tool": True, "methods": ["GET", "HEAD", "POST", "OPTIONS"]}
+    lines = nsecheck.findings_http(result)
+    failures += check(len(lines) == 1 and lines[0]["check"] == "http-methods"
+                      and lines[0]["severity"] == "ok",
+                      "common methods only is an ok")
+    lines = nsecheck.findings_http(dict(result, methods=["GET", "PUT", "DELETE", "TRACE"]))
+    failures += check(len(lines) == 1 and lines[0]["severity"] == "notice"
+                      and "PUT, DELETE, TRACE" in lines[0]["text"],
+                      "PUT/DELETE/TRACE are a notice and named")
+    lines = nsecheck.findings_http({"tool": False})
+    failures += check(len(lines) == 1 and "nmap is not installed" in lines[0]["text"],
+                      "a missing nmap is a finding")
+    lines = nsecheck.findings_http({"tool": True, "reachable": False,
+                                    "error": "script http-methods delivered nothing"})
+    failures += check(len(lines) == 1 and lines[0]["severity"] == "notice"
+                      and "nothing was checked" in lines[0]["text"],
+                      "an empty answer is named as not checked")
+    failures += check("http-methods" in nsecheck.command("192.0.2.11", 80, nsecheck.HTTP_SCRIPTS),
+                      "the HTTP probe uses http-methods only")
+    return failures
+
+
+def test_http_probe_call():
+    """probe_http through a stand-in nmap: the whole path incl. XML reading."""
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "nmap")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\nprintf '%s\\n' \"$@\" > " + tmp + "/args\n")
+            handle.write("cat " + tmp + "/answer.xml\n")
+        os.chmod(path, stat.S_IRWXU)
+        with open(os.path.join(tmp, "answer.xml"), "w", encoding="utf-8") as handle:
+            handle.write(xml_http(["GET", "HEAD", "PUT"]))
+        old = os.environ.get("PATH", "")
+        os.environ["PATH"] = tmp + os.pathsep + old
+        try:
+            result = nsecheck.probe_http("192.0.2.11", 80, timeout=10)
+            with open(os.path.join(tmp, "args"), encoding="utf-8") as handle:
+                arguments = handle.read().split()
+        finally:
+            os.environ["PATH"] = old
+    failures += check(result["reachable"] and result["methods"] == ["GET", "HEAD", "PUT"],
+                      f"the method list arrives: {result.get('methods')}")
+    failures += check("http-methods" in arguments and "80" in arguments,
+                      "the port and the script were on the line")
+    return failures
+
+
 def main():
     print("=== nmap scripts as a measurement")
     failures = 0
     for test in (test_command_is_fixed_and_safe, test_weak_algorithms_are_named,
                  test_missing_strict_kex, test_clean_service_is_an_ok,
                  test_missing_tool_is_a_finding, test_call_through_a_real_program,
-                 test_auth_methods):
+                 test_auth_methods, test_http_methods, test_http_probe_call):
         print(f"--- {test.__name__}")
         failures += test()
     print("=== " + ("all good" if not failures else f"{failures} FAILURES"))

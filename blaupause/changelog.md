@@ -45,6 +45,8 @@ The rebuild as nrojb: a scanner instead of an attack tool, with its own checks.
   findings page.
 - The SSH check reads which login methods a server offers (nmap's
   `ssh-auth-methods`, no login) and reports password authentication.
+- Web servers report which HTTP methods they allow (nmap's `http-methods`);
+  write and echo methods such as PUT, DELETE or TRACE stand out as a notice.
 - The optional AI sentence works against a real Ollama; thinking models can be
   told to skip their thinking step (`ai_reasoning_effort: none`) so the one
   sentence arrives in about a second.

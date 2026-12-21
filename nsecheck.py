@@ -23,6 +23,8 @@ import xml.etree.ElementTree as ET
 
 STANDARD_PORT = 22
 SCRIPTS = ("ssh2-enum-algos", "ssh-auth-methods")
+HTTP_SCRIPTS = ("http-methods",)
+HTTP_RISKY = ("PUT", "DELETE", "TRACE", "CONNECT")
 
 # Algorithms considered weak today, kept short and justified: SHA-1 in KEX and
 # signatures (Terrapin, SHAttered), CBC modes (padding oracles), arcfour/3des/des
@@ -114,6 +116,58 @@ def parse(xml_text):
         result["scripts"][name] = tables
     return result
 
+
+def probe_http(host, port=80, timeout=30):
+    """Ask a web server which HTTP methods it allows (safe script, no login)."""
+    result = {"host": host, "port": port, "reachable": False, "error": "",
+              "methods": None, "scripts": [], "tool": tool_present()}
+    finished = run_nmap(host, port, HTTP_SCRIPTS, timeout=timeout)
+    if not finished["ok"]:
+        result["error"] = finished["error"] or "nmap without output"
+        return result
+    read = parse(finished["xml"])
+    if read["error"]:
+        result["error"] = read["error"]
+        return result
+    result["scripts"] = sorted(read["scripts"])
+    tables = read["scripts"].get("http-methods")
+    if not tables:
+        result["error"] = "script http-methods delivered nothing"
+        return result
+    methoden = []
+    for werte in tables.values():
+        for wert in werte:
+            if wert and wert not in methoden:
+                methoden.append(wert.upper() if wert.isupper() else wert)
+    result["reachable"] = bool(methoden)
+    result["methods"] = sorted(methoden) if methoden else None
+    if not methoden:
+        result["error"] = "http-methods answered without a method list"
+    return result
+
+def findings_http(result):
+    """What the method list says: common methods are fine, write methods are not."""
+    result = result or {}
+    if not result.get("tool", tool_present()):
+        return [{"check": "http-methods", "severity": "notice",
+                 "text": ("nmap is not installed - the HTTP methods were not "
+                          "checked. Missing is not clean.")}]
+    methoden = result.get("methods")
+    if not result.get("reachable") or not methoden:
+        return [{"check": "http-methods", "severity": "notice",
+                 "text": ("The web port was open, but its HTTP methods could not "
+                          "be read: " + (result.get("error") or "no reason given")
+                          + " - nothing was checked.")}]
+    risky = [m for m in methoden if m.upper() in HTTP_RISKY]
+    if risky:
+        return [{"check": "http-methods", "severity": "notice",
+                 "text": ("The web server allows " + ", ".join(risky) + " "
+                          "(methods: " + ", ".join(methoden) + "). PUT and DELETE "
+                          "can change content, TRACE can echo request headers, "
+                          "CONNECT can be abused as a proxy.")}]
+    return [{"check": "http-methods", "severity": "ok",
+             "text": ("The web server allows only common methods: "
+                      + ", ".join(methoden) + ".")}]
 
 def probe(host, port=STANDARD_PORT, timeout=90):
     """One SSH service, one measurement. Result as a dict."""

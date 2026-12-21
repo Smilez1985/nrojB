@@ -55,6 +55,9 @@ class Zaehler:
         self.guest_aufrufe = []
         self.guest_antwort = guest or {"tool": True, "guest": False, "shares": [],
                                        "error": "anonymous session refused"}
+        self.http_aufrufe = []
+        self.http_antwort = {"host": "x", "port": 80, "reachable": True, "error": "",
+                             "tool": True, "methods": ["GET", "HEAD", "POST", "OPTIONS"]}
         self.web_antwort = web or {"host": "x", "port": 80, "erreichbar": True,
                                    "tls": None, "http": {"status": 200, "titel": "Test",
                                                          "anzeige": True,
@@ -78,6 +81,10 @@ class Zaehler:
         self.guest_aufrufe.append((host, port))
         return json.loads(json.dumps(self.guest_antwort))
 
+    def http_methods(self, host, port=80, timeout=30):
+        self.http_aufrufe.append((host, port))
+        return json.loads(json.dumps(self.http_antwort))
+
     def dns(self, host, port=53, timeout=4):
         self.dns_aufrufe.append((host, port))
         antwort = json.loads(json.dumps(self.dns_antwort))
@@ -88,6 +95,7 @@ class Zaehler:
 def mit_ersatz(zaehler):
     checker.smbcheck.probe = zaehler.smb
     checker.smbguest.probe = zaehler.guest
+    checker.nsecheck.probe_http = zaehler.http_methods
     checker.webcheck.pruefe = zaehler.web
     checker.dnscheck.probe = zaehler.dns
     checker.nsecheck.probe = zaehler.ssh
@@ -169,8 +177,30 @@ def test_web_ohne_beanstandung_ist_trotzdem_eine_zeile():
     zaehler = Zaehler()
     mit_ersatz(zaehler)
     zeilen = checker.pruefe_host("192.0.2.12", ["80"])
-    fehler += pruefe(len(zeilen) == 1 and zeilen[0]["severity"] == "ok",
-                     f"eine Zeile mit 'ok' (war: {zeilen})")
+    web = [z for z in zeilen if z["check"] == "web"]
+    methoden = [z for z in zeilen if z["check"] == "http-methods"]
+    fehler += pruefe(len(web) == 1 and web[0]["severity"] == "ok",
+                     f"eine Web-Zeile mit 'ok' (war: {zeilen})")
+    fehler += pruefe(len(methoden) == 1 and methoden[0]["severity"] == "ok"
+                     and methoden[0]["measured"]["methods"] == ["GET", "HEAD", "POST", "OPTIONS"],
+                     f"und eine http-methods-Zeile (war: {methoden})")
+    fehler += pruefe([a[1] for a in zaehler.http_aufrufe] == [80],
+                     "http-methods once on the first open web port")
+    return fehler
+
+
+def test_http_methods_auffaellig_sind_notice():
+    fehler = 0
+    zaehler = Zaehler()
+    zaehler.http_antwort = {"host": "x", "port": 80, "reachable": True, "error": "",
+                            "tool": True, "methods": ["GET", "HEAD", "PUT", "DELETE"]}
+    mit_ersatz(zaehler)
+    zeilen = checker.pruefe_host("192.0.2.16", ["80", "443"])
+    methoden = [z for z in zeilen if z["check"] == "http-methods"]
+    fehler += pruefe(len(methoden) == 1 and methoden[0]["severity"] == "notice"
+                     and "PUT, DELETE" in methoden[0]["text"],
+                     f"risky methods are a notice (war: {methoden})")
+    fehler += pruefe(len(zaehler.http_aufrufe) == 1, "only once per host, not per port")
     fehler += pruefe("80" in str([a[1] for a in zaehler.web_aufrufe]), "Port 80 wurde angesehen")
     return fehler
 
@@ -279,7 +309,8 @@ def main():
                  test_dns_wird_geprueft,
                  test_ablage_ist_atomar_und_altert,
                  test_bericht_hat_eine_eigene_sektion,
-                 test_gastzugriff_landet_als_eigene_zeile, test_verdrahtung):
+                 test_gastzugriff_landet_als_eigene_zeile,
+                 test_http_methods_auffaellig_sind_notice, test_verdrahtung):
         print(f"\n{test.__name__} - {(test.__doc__ or '').strip()}")
         fehler += test()
     print(f"\nBilanz: {'alles gruen' if not fehler else f'{fehler} Fehler'}")

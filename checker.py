@@ -137,6 +137,7 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
                            "measured": {"kex": (ergebnis.get("algos") or {}).get("kex_algorithms"),
                                         "auth_methods": ergebnis.get("auth_methods")}})
 
+    http_methods_done = False
     for port in WEB_PORTS:
         if port not in offen:
             continue
@@ -144,6 +145,16 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
         if p is None:
             continue
         zeilen.extend(_web_befunde(webcheck.pruefe(ip, p, timeout=timeout), ip))
+        # http-methods once per host, on the first open web port: one nmap run
+        # keeps the 30-minute checker interval cheap.
+        if not http_methods_done:
+            http_methods_done = True
+            versuch = nsecheck.probe_http(ip, p, timeout=max(10, timeout * 5))
+            for zeile in nsecheck.findings_http(versuch):
+                zeilen.append({"ip": ip, "target": f"{ip}:{port}",
+                               "check": zeile["check"], "severity": zeile["severity"],
+                               "text": zeile["text"],
+                               "measured": {"methods": versuch.get("methods") or []}})
 
     return zeilen
 
