@@ -60,7 +60,8 @@ code: it says what this project is *not*, and every rule in it was paid for.
   first-class results; an empty list is not the same as a clean network.
 - **Non-invasive checks** (`checker.py`, every 30 minutes): SMB signing, SMBv1
   acceptance, anonymous guest login (share list only, allowed by the owner),
-  TLS versions and certificates, web security headers, DNS recursion / DNSSEC
+  TLS versions, certificates and cipher lists (nmap's `ssl-enum-ciphers`), web
+  security headers, DNS recursion / DNSSEC
   with a `delv` second opinion / rebinding per range, SSH algorithm lists,
   strict-kex and login methods, HTTP methods, SNMP with the default community,
   anonymous MQTT access. Everything is a handshake, a header or a negotiation —

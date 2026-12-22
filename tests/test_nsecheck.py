@@ -249,13 +249,100 @@ def test_http_probe_call():
     return failures
 
 
+XML_TLS = '''<?xml version="1.0" encoding="UTF-8"?>
+<nmaprun scanner="nmap" args="nmap" start="0" version="7.95" xmloutputversion="1.05">
+<host><status state="up"/><address addr="192.0.2.11" addrtype="ipv4"/>
+<ports><port protocol="tcp" portid="443"><state state="open"/>
+<service name="https" method="table" conf="3"/>
+<script id="ssl-enum-ciphers" output="...">
+{table_block}
+<elem key="least strength">{least}</elem>
+</script></port></ports></host></nmaprun>
+'''
+
+def _tls_protocol(proto, ciphers):
+    rows = "".join(
+        '<table><elem key="kex_info">ecdh_x25519</elem>'
+        '<elem key="name">%s</elem><elem key="strength">%s</elem></table>' % (name, strength)
+        for name, strength in ciphers)
+    return ('<table key="%s"><table key="ciphers">%s</table>'
+            '<elem key="cipher preference">server</elem></table>' % (proto, rows))
+
+def xml_tls(protocols, least="A"):
+    block = "".join(_tls_protocol(name, ciphers) for name, ciphers in protocols.items())
+    return XML_TLS.format(table_block=block, least=least)
+
+def test_tls_ciphers():
+    """ssl-enum-ciphers: protocols and cipher strength, wording ours."""
+    failures = 0
+    data = nsecheck.parse_tls(xml_tls({
+        "TLSv1.3": [("TLS_AES_128_GCM_SHA256", "A")],
+        "TLSv1.2": [("ECDHE-RSA-AES256-GCM-SHA384", "A"), ("DES-CBC3-SHA", "C")],
+    }, least="C"))
+    failures += check(sorted(data["protocols"]) == ["TLSv1.2", "TLSv1.3"],
+                      f"both protocols are read: {list(data['protocols'])}")
+    failures += check(data["protocols"]["TLSv1.2"][1] == {"name": "DES-CBC3-SHA", "strength": "C"},
+                      "cipher name and strength are kept")
+    failures += check(data["least"] == "C", "the least strength is read")
+    clean = {"host": "192.0.2.11", "port": 443, "reachable": True, "error": "",
+             "tool": True, "least": "A",
+             "protocols": data["protocols"]}
+    clean["protocols"] = {"TLSv1.3": [{"name": "TLS_AES_128_GCM_SHA256", "strength": "A"}],
+                          "TLSv1.2": [{"name": "ECDHE-RSA-AES256-GCM-SHA384", "strength": "A"}]}
+    lines = nsecheck.findings_tls(clean)
+    failures += check(len(lines) == 1 and lines[0]["check"] == "tls-ciphers"
+                      and lines[0]["severity"] == "ok" and "TLSv1.2, TLSv1.3" in lines[0]["text"],
+                      "current protocols and A ciphers are an ok")
+    weak = dict(clean, protocols={"TLSv1.0": [{"name": "DES-CBC3-SHA", "strength": "C"}]})
+    lines = nsecheck.findings_tls(weak)
+    failures += check(len(lines) == 1 and lines[0]["severity"] == "notice"
+                      and "TLSv1.0" in lines[0]["text"] and "DES-CBC3-SHA" in lines[0]["text"],
+                      "old protocol and weak cipher are a notice and named")
+    rc4 = dict(clean, protocols={"TLSv1.2": [{"name": "RC4-SHA", "strength": "A"}]})
+    failures += check(nsecheck.findings_tls(rc4)[0]["severity"] == "notice",
+                      "a weak cipher name counts even with a high letter")
+    failures += check("nmap is not installed" in nsecheck.findings_tls({"tool": False})[0]["text"],
+                      "a missing nmap is a finding")
+    failures += check("nothing was checked" in nsecheck.findings_tls(
+        {"tool": True, "reachable": False, "error": "script ssl-enum-ciphers delivered nothing"})[0]["text"],
+        "an empty answer is named as not checked")
+    return failures
+
+
+def test_tls_probe_call():
+    """probe_tls through a stand-in nmap: the whole path incl. XML reading."""
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "nmap")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\nprintf '%s\\n' \"$@\" > " + tmp + "/args\n")
+            handle.write("cat " + tmp + "/answer.xml\n")
+        os.chmod(path, stat.S_IRWXU)
+        with open(os.path.join(tmp, "answer.xml"), "w", encoding="utf-8") as handle:
+            handle.write(xml_tls({"TLSv1.3": [("TLS_AES_128_GCM_SHA256", "A")]}))
+        old = os.environ.get("PATH", "")
+        os.environ["PATH"] = tmp + os.pathsep + old
+        try:
+            result = nsecheck.probe_tls("192.0.2.11", 443, timeout=10)
+            with open(os.path.join(tmp, "args"), encoding="utf-8") as handle:
+                arguments = handle.read().split()
+        finally:
+            os.environ["PATH"] = old
+    failures += check(result["reachable"] and "TLSv1.3" in result["protocols"],
+                      f"protocols arrive: {list(result.get('protocols', {}))}")
+    failures += check("ssl-enum-ciphers" in arguments and "443" in arguments,
+                      "the port and the script were on the line")
+    return failures
+
+
 def main():
     print("=== nmap scripts as a measurement")
     failures = 0
     for test in (test_command_is_fixed_and_safe, test_weak_algorithms_are_named,
                  test_missing_strict_kex, test_clean_service_is_an_ok,
                  test_missing_tool_is_a_finding, test_call_through_a_real_program,
-                 test_auth_methods, test_http_methods, test_http_probe_call):
+                 test_auth_methods, test_http_methods, test_http_probe_call,
+                 test_tls_ciphers, test_tls_probe_call):
         print(f"--- {test.__name__}")
         failures += test()
     print("=== " + ("all good" if not failures else f"{failures} FAILURES"))

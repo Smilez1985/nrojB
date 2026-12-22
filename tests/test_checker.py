@@ -58,6 +58,11 @@ class Zaehler:
         self.http_aufrufe = []
         self.http_antwort = {"host": "x", "port": 80, "reachable": True, "error": "",
                              "tool": True, "methods": ["GET", "HEAD", "POST", "OPTIONS"]}
+        self.tls_aufrufe = []
+        self.tls_antwort = {"host": "x", "port": 443, "reachable": True, "error": "",
+                            "tool": True, "least": "A",
+                            "protocols": {"TLSv1.3": [{"name": "TLS_AES_128_GCM_SHA256",
+                                                       "strength": "A"}]}}
         self.web_antwort = web or {"host": "x", "port": 80, "erreichbar": True,
                                    "tls": None, "http": {"status": 200, "titel": "Test",
                                                          "anzeige": True,
@@ -85,6 +90,10 @@ class Zaehler:
         self.http_aufrufe.append((host, port))
         return json.loads(json.dumps(self.http_antwort))
 
+    def tls(self, host, port=443, timeout=45):
+        self.tls_aufrufe.append((host, port))
+        return json.loads(json.dumps(self.tls_antwort))
+
     def dns(self, host, port=53, timeout=4):
         self.dns_aufrufe.append((host, port))
         antwort = json.loads(json.dumps(self.dns_antwort))
@@ -96,6 +105,7 @@ def mit_ersatz(zaehler):
     checker.smbcheck.probe = zaehler.smb
     checker.smbguest.probe = zaehler.guest
     checker.nsecheck.probe_http = zaehler.http_methods
+    checker.nsecheck.probe_tls = zaehler.tls
     checker.webcheck.pruefe = zaehler.web
     checker.dnscheck.probe = zaehler.dns
     checker.nsecheck.probe = zaehler.ssh
@@ -287,6 +297,24 @@ def test_gastzugriff_landet_als_eigene_zeile():
     return fehler
 
 
+def test_tls_ciphers_landen_als_eigene_zeile():
+    fehler = 0
+    zaehler = Zaehler()
+    zaehler.tls_antwort = {"host": "x", "port": 443, "reachable": True, "error": "",
+                           "tool": True, "least": "C",
+                           "protocols": {"TLSv1.0": [{"name": "DES-CBC3-SHA", "strength": "C"}],
+                                         "TLSv1.3": [{"name": "TLS_AES_128_GCM_SHA256", "strength": "A"}]}}
+    mit_ersatz(zaehler)
+    zeilen = checker.pruefe_host("192.0.2.17", ["80", "443", "8443"])
+    tls = [z for z in zeilen if z["check"] == "tls-ciphers"]
+    fehler += pruefe(len(tls) == 1 and tls[0]["severity"] == "notice"
+                     and "TLSv1.0" in tls[0]["text"] and "DES-CBC3-SHA" in tls[0]["text"],
+                     f"weak protocol and cipher become a notice (war: {tls})")
+    fehler += pruefe([a[1] for a in zaehler.tls_aufrufe] == [443],
+                     "ssl-enum-ciphers once on the first open TLS port")
+    return fehler
+
+
 def test_verdrahtung():
     fehler = 0
     with open(os.path.join(WURZEL, "orchestrator.py"), encoding="utf-8") as datei:
@@ -310,7 +338,8 @@ def main():
                  test_ablage_ist_atomar_und_altert,
                  test_bericht_hat_eine_eigene_sektion,
                  test_gastzugriff_landet_als_eigene_zeile,
-                 test_http_methods_auffaellig_sind_notice, test_verdrahtung):
+                 test_http_methods_auffaellig_sind_notice,
+                 test_tls_ciphers_landen_als_eigene_zeile, test_verdrahtung):
         print(f"\n{test.__name__} - {(test.__doc__ or '').strip()}")
         fehler += test()
     print(f"\nBilanz: {'alles gruen' if not fehler else f'{fehler} Fehler'}")

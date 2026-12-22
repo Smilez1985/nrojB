@@ -163,6 +163,7 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
                                         "auth_methods": ergebnis.get("auth_methods")}})
 
     http_methods_done = False
+    tls_ciphers_done = False
     for port in WEB_PORTS:
         if port not in offen:
             continue
@@ -180,6 +181,16 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
                                "check": zeile["check"], "severity": zeile["severity"],
                                "text": zeile["text"],
                                "measured": {"methods": versuch.get("methods") or []}})
+        # ssl-enum-ciphers once per host, on the first open TLS port.
+        if port in nsecheck.TLS_PORTS and not tls_ciphers_done:
+            tls_ciphers_done = True
+            versuch = nsecheck.probe_tls(ip, p, timeout=max(10, timeout * 5))
+            for zeile in nsecheck.findings_tls(versuch):
+                zeilen.append({"ip": ip, "target": f"{ip}:{port}",
+                               "check": zeile["check"], "severity": zeile["severity"],
+                               "text": zeile["text"],
+                               "measured": {"protocols": list((versuch.get("protocols") or {}).keys()),
+                                            "least": versuch.get("least") or ""}})
 
     return zeilen
 

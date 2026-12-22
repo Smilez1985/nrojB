@@ -24,6 +24,10 @@ import xml.etree.ElementTree as ET
 STANDARD_PORT = 22
 SCRIPTS = ("ssh2-enum-algos", "ssh-auth-methods")
 HTTP_SCRIPTS = ("http-methods",)
+TLS_SCRIPTS = ("ssl-enum-ciphers",)
+TLS_PORTS = ("443", "8443", "9443")
+WEAK_PROTOCOLS = ("SSLv2", "SSLv3", "TLSv1.0", "TLSv1.1")
+WEAK_CIPHER_WORDS = ("RC4", "3DES", "DES-", "NULL", "EXPORT", "MD5", "ANON")
 HTTP_RISKY = ("PUT", "DELETE", "TRACE", "CONNECT")
 
 # Algorithms considered weak today, kept short and justified: SHA-1 in KEX and
@@ -115,6 +119,107 @@ def parse(xml_text):
                            for element in table.findall("elem")]
         result["scripts"][name] = tables
     return result
+
+
+def _script_node(xml_text, script_id):
+    """The <script id=...> node of an nmap XML, or None."""
+    try:
+        tree = ET.fromstring(xml_text or "")
+    except ET.ParseError:
+        return None
+    for node in tree.iter():
+        if node.tag == "script" and node.get("id") == script_id:
+            return node
+    return None
+
+
+def parse_tls(xml_text):
+    """Read protocols -> [{name, strength}] and the least strength from the XML."""
+    result = {"protocols": {}, "least": "", "error": ""}
+    node = _script_node(xml_text, "ssl-enum-ciphers")
+    if node is None:
+        result["error"] = "script ssl-enum-ciphers delivered nothing"
+        return result
+    for table in node.findall("table"):
+        protocol = (table.get("key") or "").strip()
+        if not protocol:
+            continue
+        ciphers = []
+        for sub in table.findall("table"):
+            if (sub.get("key") or "") != "ciphers":
+                continue
+            for entry in sub.findall("table"):
+                values = {}
+                for elem in entry.findall("elem"):
+                    values[(elem.get("key") or "").strip()] = (elem.text or "").strip()
+                if values.get("name"):
+                    ciphers.append({"name": values["name"],
+                                    "strength": values.get("strength", "")})
+        result["protocols"][protocol] = ciphers
+    for elem in node.findall("elem"):
+        if (elem.get("key") or "").strip() == "least strength":
+            result["least"] = (elem.text or "").strip()
+    if not result["protocols"]:
+        result["error"] = "ssl-enum-ciphers answered without a protocol list"
+    return result
+
+
+def probe_tls(host, port=443, timeout=45):
+    """Ask a TLS port which protocols and ciphers it offers (safe script)."""
+    result = {"host": host, "port": port, "reachable": False, "error": "",
+              "protocols": {}, "least": "", "tool": tool_present()}
+    finished = run_nmap(host, port, TLS_SCRIPTS, timeout=timeout)
+    if not finished["ok"]:
+        result["error"] = finished["error"] or "nmap without output"
+        return result
+    read = parse_tls(finished["xml"])
+    if read["error"]:
+        result["error"] = read["error"]
+        return result
+    result["reachable"] = True
+    result["protocols"] = read["protocols"]
+    result["least"] = read["least"]
+    return result
+
+
+def findings_tls(result):
+    """What the protocol and cipher list says - wording ours, not nmap's grade."""
+    result = result or {}
+    if not result.get("tool", tool_present()):
+        return [{"check": "tls-ciphers", "severity": "notice",
+                 "text": ("nmap is not installed - the TLS protocols and ciphers "
+                          "were not checked. Missing is not clean.")}]
+    protocols = result.get("protocols") or {}
+    if not result.get("reachable") or not protocols:
+        return [{"check": "tls-ciphers", "severity": "notice",
+                 "text": ("The TLS port was open, but its protocols and ciphers "
+                          "could not be read: " + (result.get("error") or "no reason given")
+                          + " - nothing was checked.")}]
+    weak_protocols = [name for name in protocols if any(
+        name.upper() == weak.upper() for weak in WEAK_PROTOCOLS)]
+    weak_ciphers = []
+    for name, ciphers in protocols.items():
+        for cipher in ciphers:
+            cipher_name = cipher.get("name") or ""
+            strength = (cipher.get("strength") or "").upper()
+            if strength in ("C", "D", "F") or any(
+                    word in cipher_name.upper() for word in WEAK_CIPHER_WORDS):
+                weak_ciphers.append(f"{name}: {cipher_name} ({strength or '?'})")
+    if weak_protocols or weak_ciphers:
+        teile = []
+        if weak_protocols:
+            teile.append("old protocols offered: " + ", ".join(sorted(weak_protocols)))
+        if weak_ciphers:
+            teile.append("weak ciphers: " + "; ".join(weak_ciphers[:6]))
+        return [{"check": "tls-ciphers", "severity": "notice",
+                 "text": ("The TLS service allows: " + ". ".join(teile) +
+                          ". Turn those protocols and ciphers off where the client "
+                          "accepts it.")}]
+    namen = ", ".join(sorted(protocols))
+    return [{"check": "tls-ciphers", "severity": "ok",
+             "text": (f"The TLS service offers current protocols and ciphers only: "
+                      f"{namen}" + (f" (least nmap strength: {result.get('least')})"
+                                    if result.get("least") else "") + ".")}]
 
 
 def probe_http(host, port=80, timeout=30):

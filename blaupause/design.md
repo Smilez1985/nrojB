@@ -661,6 +661,15 @@ an `ok`; PUT, DELETE, TRACE or CONNECT stand out as a `notice` (PUT/DELETE can
 change content, TRACE echoes headers, CONNECT can act as a proxy); an empty
 answer is named as not checked.
 
+On the first open TLS port per host (443, 8443, 9443) it runs
+`ssl-enum-ciphers` once, as a second opinion next to our own certificate and
+header check: it reads which protocols the server offers and the cipher
+strength letter nmap assigns. Old protocols (SSLv2, SSLv3, TLSv1.0, TLSv1.1),
+a cipher graded C/D/F or a weak cipher name (RC4, 3DES, DES, NULL, EXPORT,
+MD5, anonymous) are a `notice` and are named; otherwise the row is an `ok`
+naming the protocols and the least strength. nmap's own wording is not copied
+- the grade is a measurement, the sentence is ours.
+
 **MQTT without a login** is asked directly, without a tool: `mqttcheck.py`
 builds the few MQTT 3.1.1 bytes itself - CONNECT with a clean session and no
 credentials, SUBSCRIBE to exactly one `$SYS` topic (`$SYS/broker/version`),
