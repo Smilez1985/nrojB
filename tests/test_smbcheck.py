@@ -117,6 +117,231 @@ def test_nonsense():
     return failures
 
 
+# Two answers captured 24.12.2026 from Samba 4.20.6 (Alpine, smb.conf:
+# "server signing = default", "server smb encrypt = required", "server multi
+# channel support = yes"): the first after a request with the encryption
+# capability, the second after one without it. Samba offers AES-128-GMAC as
+# its only signing algorithm.
+SAMBA_311_WITH_ENCRYPTION = bytes.fromhex(
+    "0000011cfe534d42400001000000000000000100010000000000000000000000"
+    "00000000fffe0000000000000000000000000000000000000000000000000000"
+    "0000000041000100110303006c6f63616c686f73740000000000000007000000"
+    "000080000000800000008000ac70ea26e193dd01000000000000000080004a00"
+    "d0000000604806062b0601050502a03e303ca00e300c060a2b06010401823702"
+    "020aa32a3028a0261b246e6f745f646566696e65645f696e5f52464334313738"
+    "40706c656173655f69676e6f7265000000000000010026000000000001002000"
+    "010044c31e0cb1734a1c9a53cb5e293658dcfd6406cb5dddf64afbad2f4d91e4"
+    "caa0000002000400000000000100020000000000080004000000000001000100"
+)
+SAMBA_311_WITHOUT_ENCRYPTION = bytes.fromhex(
+    "0000010cfe534d42400001000000000000000100010000000000000000000000"
+    "00000000fffe0000000000000000000000000000000000000000000000000000"
+    "0000000041000100110302006c6f63616c686f73740000000000000007000000"
+    "000080000000800000008000f4d43827e193dd01000000000000000080004a00"
+    "d0000000604806062b0601050502a03e303ca00e300c060a2b06010401823702"
+    "020aa32a3028a0261b246e6f745f646566696e65645f696e5f52464334313738"
+    "40706c656173655f69676e6f7265000000000000010026000000000001002000"
+    "01004073f920c9d06abecb74d5f1c37cb0cb5cbb2097c80620781ff421245f4c"
+    "987c0000080004000000000001000100"
+)
+
+
+
+def signing_answer(algorithms=(0x0000, 0x0001), ciphers=(0x0001, 0x0002),
+                   dialect=0x0311, status=0, preauth=True):
+    """Build a 3.1.1 negotiate answer with the contexts a server would send."""
+    header = bytearray(64)
+    header[0:4] = b"\xfeSMB"
+    struct.pack_into("<H", header, 4, 64)
+    struct.pack_into("<H", header, 12, 0)
+    struct.pack_into("<I", header, 8, status)
+    body = bytearray(64)
+    struct.pack_into("<H", body, 0, 65)
+    struct.pack_into("<H", body, 2, 0x03)
+    struct.pack_into("<H", body, 4, dialect)
+    contexts, count = b"", 0
+    if preauth:
+        data = struct.pack("<HHH", 1, 32, 0x0001) + bytes(32)
+        contexts += smbcheck._negotiate_context(smbcheck.CONTEXT_PREAUTH, data)
+        count += 1
+    if ciphers is not None:
+        data = struct.pack("<H", len(ciphers)) + b"".join(
+            struct.pack("<H", c) for c in ciphers)
+        contexts += smbcheck._negotiate_context(smbcheck.CONTEXT_ENCRYPTION, data)
+        count += 1
+    if algorithms is not None:
+        data = struct.pack("<H", len(algorithms)) + b"".join(
+            struct.pack("<H", a) for a in algorithms)
+        contexts += smbcheck._negotiate_context(smbcheck.CONTEXT_SIGNING, data)
+        count += 1
+    if count:
+        struct.pack_into("<H", body, 6, count)
+        struct.pack_into("<I", body, 60, 64 + 64)
+    payload = bytes(header) + bytes(body) + contexts
+    return b"\x00" + len(payload).to_bytes(3, "big") + payload
+
+
+def test_packet_with_contexts():
+    print("3.1.1 request packet")
+    failures = 0
+    packet = smbcheck._negotiate_packet_with_contexts()
+    length = int.from_bytes(packet[1:4], "big")
+    failures += check(len(packet) == length + 4, "NetBIOS length matches the payload")
+    payload = packet[4:]
+    failures += check(payload[0:4] == b"\xfeSMB", "SMB2 marker")
+    body = payload[64:]
+    count = struct.unpack_from("<H", body, 2)[0]
+    dialects = [struct.unpack_from("<H", body, 36 + i * 2)[0] for i in range(count)]
+    failures += check(0x0311 in dialects, "the packet offers 3.1.1")
+    failures += check(struct.unpack_from("<I", body, 8)[0]
+                      & smbcheck.SMB2_GLOBAL_CAP_ENCRYPTION,
+                      "the request says it speaks encryption")
+    offset = struct.unpack_from("<I", body, 28)[0]
+    contexts = struct.unpack_from("<H", body, 32)[0]
+    failures += check(offset % 8 == 0 and contexts == 3,
+                      "context list on an 8-byte boundary, three contexts")
+    seen, position = {}, offset
+    for _ in range(contexts):
+        ctype, dlen = struct.unpack_from("<HH", payload, position)
+        seen[ctype] = payload[position + 8:position + 8 + dlen]
+        position += 8 + dlen
+        if position % 8:
+            position += 8 - position % 8
+    failures += check(sorted(seen) == [0x0001, 0x0002, 0x0008],
+                      "preauth, encryption and signing context are all there")
+    preauth = seen.get(0x0001, b"")
+    failures += check(preauth[0:6] == struct.pack("<HHH", 1, 32, 0x0001)
+                      and len(preauth) == 38,
+                      "preauth: one hash algorithm (SHA-512), 32-byte salt")
+    signing = seen.get(0x0008, b"")
+    failures += check(signing == struct.pack("<HHH", 2, 0x0000, 0x0001),
+                      "signing: AES-128-CMAC and AES-128-GMAC are asked for")
+    return failures
+
+
+def test_samba_signing_answers():
+    print("Samba 4.20.6 answers (captured on the wire)")
+    failures = 0
+    with_enc = smbcheck.parse_signing_answer(SAMBA_311_WITH_ENCRYPTION)
+    failures += check(with_enc["error"] == "" and with_enc["dialect"] == "3.1.1",
+                      f"3.1.1 is read (was: {with_enc})")
+    failures += check(with_enc["signing_algorithms"] == ["AES-128-GMAC"],
+                      f"signing algorithms: {with_enc['signing_algorithms']}")
+    failures += check(with_enc["encryption_ciphers"] == ["AES-128-GCM"],
+                      f"encryption ciphers: {with_enc['encryption_ciphers']}")
+    without_enc = smbcheck.parse_signing_answer(SAMBA_311_WITHOUT_ENCRYPTION)
+    failures += check(without_enc["dialect"] == "3.1.1"
+                      and without_enc["signing_algorithms"] == ["AES-128-GMAC"],
+                      "second answer: same signing list")
+    failures += check(without_enc["encryption_ciphers"] is None,
+                      "no encryption context -> None, not an empty offer")
+    return failures
+
+
+def test_signing_answer_cases():
+    print("Signing answer: the cases a 3.1.1 server can send")
+    failures = 0
+    both = smbcheck.parse_signing_answer(signing_answer(algorithms=(0x0000, 0x0001)))
+    failures += check(both["signing_algorithms"] == ["AES-128-CMAC", "AES-128-GMAC"]
+                      and both["encryption_ciphers"] == ["AES-128-CCM", "AES-128-GCM"],
+                      f"two algorithms and two ciphers (was: {both})")
+    nothing = smbcheck.parse_signing_answer(signing_answer(algorithms=None, ciphers=None))
+    failures += check(nothing["error"] == "" and nothing["dialect"] == "3.1.1"
+                      and nothing["signing_algorithms"] is None
+                      and nothing["encryption_ciphers"] is None,
+                      "3.1.1 without contexts: dialect read, lists not announced")
+    unknown = smbcheck.parse_signing_answer(signing_answer(algorithms=(0x0000, 0x0009)))
+    failures += check(unknown["signing_algorithms"] == ["AES-128-CMAC", "0x0009"],
+                      "an unknown algorithm keeps its number")
+    old = smbcheck.parse_signing_answer(signing_answer(dialect=0x0302, preauth=False))
+    failures += check(old["dialect"] == "3.0.2" and old["signing_algorithms"] is None,
+                      "3.0.2 has no contexts")
+    refused = smbcheck.parse_signing_answer(signing_answer(status=0xC00000BB))
+    failures += check("status" in refused["error"], "an SMB status is named")
+    cut = signing_answer()
+    cut = cut[:len(cut) - 4]
+    failures += check(bool(smbcheck.parse_signing_answer(cut)["error"]),
+                      "a cut-off context is an error, not an empty offer")
+    wrong = bytearray(signing_answer())
+    wrong[4:8] = b"XXXX"
+    failures += check("SMB2" in smbcheck.parse_signing_answer(bytes(wrong))["error"],
+                      "wrong marker is named")
+    return failures
+
+
+def test_probe_signing_against_a_local_server():
+    print("Signing probe against a stand-in server")
+    failures = 0
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.bind(("127.0.0.1", 0))
+    server.listen(1)
+    port = server.getsockname()[1]
+
+    def serve():
+        verbindung, _addr = server.accept()
+        with verbindung:
+            kopf = verbindung.recv(4)
+            laenge = int.from_bytes(kopf[1:4], "big")
+            verbindung.recv(laenge)
+            verbindung.sendall(SAMBA_311_WITH_ENCRYPTION)
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    result = smbcheck.probe_signing_capabilities("127.0.0.1", port, timeout=2)
+    server.close()
+    failures += check(result["reachable"] and result["dialect"] == "3.1.1"
+                      and result["signing_algorithms"] == ["AES-128-GMAC"],
+                      f"the answer arrives as a result (was: {result})")
+    return failures
+
+
+def test_signing_verdict():
+    print("Verdict on signing algorithms")
+    failures = 0
+    check_name = "smb-signing-algorithms"
+    only_gmac = {"reachable": True, "dialect": "3.1.1",
+                 "signing_algorithms": ["AES-128-GMAC"], "encryption_ciphers": None}
+    lines = smbcheck.findings_signing_capabilities(only_gmac)
+    failures += check(len(lines) == 1 and lines[0]["check"] == check_name
+                      and lines[0]["severity"] == "notice"
+                      and "CVE-2026-126983" in lines[0]["text"]
+                      and "no SMB encryption" in lines[0]["text"],
+                      f"only GMAC without encryption is a notice (was: {lines})")
+    with_enc = dict(only_gmac, encryption_ciphers=["AES-128-GCM"])
+    lines = smbcheck.findings_signing_capabilities(with_enc)
+    failures += check(lines[0]["severity"] == "notice"
+                      and "AES-128-GCM" in lines[0]["text"]
+                      and "no SMB encryption" not in lines[0]["text"],
+                      "only GMAC with encryption offered names the cipher")
+    both = {"reachable": True, "dialect": "3.1.1",
+            "signing_algorithms": ["AES-128-CMAC", "AES-128-GMAC"],
+            "encryption_ciphers": ["AES-128-GCM"]}
+    lines = smbcheck.findings_signing_capabilities(both)
+    failures += check(lines[0]["severity"] == "ok" and "AES-128-CMAC" in lines[0]["text"],
+                      "CMAC next to GMAC is ok")
+    silent = {"reachable": True, "dialect": "3.1.1", "signing_algorithms": None,
+              "encryption_ciphers": None}
+    lines = smbcheck.findings_signing_capabilities(silent)
+    failures += check(lines[0]["severity"] == "ok"
+                      and "AES-128-CMAC" in lines[0]["text"],
+                      "3.1.1 without the context: CMAC by default, ok")
+    old = {"reachable": True, "dialect": "3.0.2", "signing_algorithms": None,
+           "encryption_ciphers": None}
+    lines = smbcheck.findings_signing_capabilities(old)
+    failures += check(lines[0]["severity"] == "ok" and "3.0.2" in lines[0]["text"],
+                      "a dialect below 3.1.1 cannot have the flaw")
+    empty = {"reachable": True, "dialect": "3.1.1", "signing_algorithms": [],
+             "encryption_ciphers": None}
+    lines = smbcheck.findings_signing_capabilities(empty)
+    failures += check(lines[0]["severity"] == "notice",
+                      "an empty algorithm list is not ok")
+    lines = smbcheck.findings_signing_capabilities({"reachable": False,
+                                                    "error": "timeout"})
+    failures += check(lines[0]["severity"] == "notice" and "timeout" in lines[0]["text"],
+                      "unreachable is a notice naming the reason")
+    return failures
+
+
 def test_probe_against_a_local_server():
     """probe() asks both questions on the wire and keeps them apart."""
     print("Probe against a stand-in server")
@@ -211,7 +436,9 @@ def main():
     failures = 0
     for test in (test_packet, test_three_states, test_nonsense, test_smb1_answer,
                  test_probe_against_a_local_server, test_retry_after_an_empty_answer,
-                 test_verdict):
+                 test_verdict, test_packet_with_contexts, test_samba_signing_answers,
+                 test_signing_answer_cases, test_probe_signing_against_a_local_server,
+                 test_signing_verdict):
         failures += test()
     print("=== " + ("all good" if not failures else f"{failures} FAILURES"))
     return 1 if failures else 0

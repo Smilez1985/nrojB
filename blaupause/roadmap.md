@@ -25,17 +25,15 @@ full of `[x]` claims "nothing open" after a year and is wrong.
       script is a named finding. Next step: `dns-zone-transfer` and
       `recursion`, always `safe` only, wording ours.
 
-- [ ] **SMB signing algorithm and Multichannel (CVE-2026-126983)**
-      Since 10.12.2026 (Samba) and 23.12.2026 (Microsoft advisory) known: the
-      AES-128-GMAC signing nonce is reused when SMB Multichannel binds an
-      additional connection to a session with an existing signing key — an
-      interceptor can forge session traffic. Windows 11 23H2-26H2 and Server
-      2022/2025 are affected and unpatched; mitigations are SMB encryption,
-      removing AES-GMAC from signing, or disabling Multichannel. nrojb knows
-      the dialects and capabilities; it does not yet read which signing
-      algorithms a server offers. Next step: parse the SMB2_SIGNING_CAPABILITIES
-      negotiate context (AES-CMAC vs AES-GMAC) next to the existing negotiate,
-      then a notice when a server offers only AES-GMAC and no encryption.
+- [ ] **SMB Multichannel state (CVE-2026-126983)**
+      The signing algorithms and the encryption offer are measured now (3.1.1
+      negotiate context). What does not show there is whether Multichannel is
+      on — and the flaw needs it. The negotiate answer's capability bit is an
+      offer, not proof: Samba 4.20.6 leaves it out with a single interface
+      (measured 24.12.2026). Next step: decide whether a guest session
+      (smbclient, allowed, list only) may query the interface list — without
+      it the notice stays "signing offers only AES-GMAC" and says what it
+      cannot see.
 
 - [ ] **Small tools for what we cannot measure ourselves**
       In use: `delv` (dnscheck, where the two DNSSEC probes disagree),

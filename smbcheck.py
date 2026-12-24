@@ -19,16 +19,44 @@ It offers exactly one dialect, "NT LM 0.12", in the old SMB1 packet format - an
 answer names the accepted dialect or refuses. Still no login, no share, no
 write: the same first packet every old client sends.
 
+A third negotiation asks a different question again: which signing algorithms
+does an SMB 3.1.1 server offer? Only 3.1.1 carries negotiate contexts, and one
+of them - SMB2_SIGNING_CAPABILITIES - lists AES-128-CMAC and/or AES-128-GMAC.
+Since December 2026 that matters: AES-GMAC signs with a nonce derived from the
+message ID, which resets when SMB Multichannel binds a second connection to a
+session (CVE-2026-126983). The answer also names the encryption ciphers the
+server offers, the mitigation. Whether Multichannel is switched on is not
+measured; the negotiate does not say.
+
 What is NOT measured here: whether an SMB1 login would succeed, whether guest
 login is allowed for a share, and which shares exist. Those need a session and
 belong to the tool list in the design section 9b, not to this check.
 """
 
+import os
 import socket
 import struct
 
 STANDARD_PORT = 445
 MAX_ANSWER = 64 * 1024
+
+# SMB 3.1.1 negotiate contexts (MS-SMB2 2.2.3.1). Contexts exist only for
+# 3.1.1; a server that picks 3.0.2 or older answers without any.
+DIALECT_311 = 0x0311
+DIALECTS_WITH_CONTEXTS = [0x0300, 0x0302, DIALECT_311]
+CONTEXT_PREAUTH = 0x0001
+CONTEXT_ENCRYPTION = 0x0002
+CONTEXT_SIGNING = 0x0008
+
+# SMB2 signing algorithms (MS-SMB2 2.2.3.1.7) and encryption ciphers
+# (2.2.3.1.2). Unknown numbers keep their hex value - better than dropping
+# what the server said.
+SIGNING_ALGORITHMS = {0x0000: "AES-128-CMAC", 0x0001: "AES-128-GMAC"}
+ENCRYPTION_CIPHERS = {0x0001: "AES-128-CCM", 0x0002: "AES-128-GCM",
+                      0x0003: "AES-256-CCM", 0x0004: "AES-256-GCM"}
+# Without this bit in the request a server leaves the cipher list out
+# (measured 24.12.2026 on Samba 4.20.6: 0x0 -> no context, 0x40 -> context).
+SMB2_GLOBAL_CAP_ENCRYPTION = 0x00000040
 
 
 def _negotiate_packet():
@@ -109,6 +137,221 @@ def parse_answer(raw):
         dialect = struct.unpack_from("<H", body, 4)[0]
         result["dialect"] = f"{dialect >> 8}.{(dialect >> 4) & 0xF}.{dialect & 0xF}"
     return result
+
+
+def _negotiate_context(context_type, data):
+    """One SMB2_NEGOTIATE_CONTEXT: type, length, 4 reserved bytes, data, padding."""
+    block = struct.pack("<HH4x", context_type, len(data)) + bytes(data)
+    if len(block) % 8:
+        block += bytes(8 - len(block) % 8)
+    return block
+
+
+def _negotiate_packet_with_contexts():
+    """An SMB2-NEGOTIATE that offers 3.1.1 and carries the three client contexts.
+
+    3.1.1 without a pre-authentication context is answered with
+    STATUS_INVALID_PARAMETER, so the contexts are not optional here. They are:
+    pre-authentication (SHA-512 and a salt), encryption (the four AES ciphers)
+    and signing (AES-128-CMAC and AES-128-GMAC) - the question we came for.
+    """
+    dialects = DIALECTS_WITH_CONTEXTS
+
+    header = bytearray(64)
+    header[0:4] = b"\xfeSMB"
+    struct.pack_into("<H", header, 4, 64)       # StructureSize
+    struct.pack_into("<H", header, 6, 1)        # CreditCharge
+    struct.pack_into("<H", header, 12, 0)       # Command = NEGOTIATE
+    struct.pack_into("<H", header, 14, 1)       # CreditRequest
+    struct.pack_into("<Q", header, 24, 0)       # MessageId
+    struct.pack_into("<I", header, 32, 0xFEFF)  # ProcessId
+
+    body = bytearray(36 + len(dialects) * 2)
+    struct.pack_into("<H", body, 0, 36)             # StructureSize
+    struct.pack_into("<H", body, 2, len(dialects))  # DialectCount
+    struct.pack_into("<H", body, 4, 0x0001)         # SecurityMode: signing enabled
+    struct.pack_into("<I", body, 8, SMB2_GLOBAL_CAP_ENCRYPTION)
+    body[12:28] = bytes(16)                         # ClientGuid
+    for i, dialect in enumerate(dialects):
+        struct.pack_into("<H", body, 36 + i * 2, dialect)
+
+    # The context list starts on an 8-byte boundary and its offset counts from
+    # the start of the SMB2 header (body offsets 28/32, not 28 as before).
+    offset = 64 + len(body)
+    if offset % 8:
+        offset += 8 - offset % 8
+    struct.pack_into("<I", body, 28, offset)        # NegotiateContextOffset
+    struct.pack_into("<H", body, 32, 3)             # NegotiateContextCount
+
+    preauth = struct.pack("<HHH", 1, 32, 0x0001) + os.urandom(32)
+    encryption = struct.pack("<H", 4) + struct.pack("<HHHH", 0x0001, 0x0002,
+                                                    0x0003, 0x0004)
+    signing = struct.pack("<H", 2) + struct.pack("<HH", 0x0000, 0x0001)
+    contexts = (_negotiate_context(CONTEXT_PREAUTH, preauth)
+                + _negotiate_context(CONTEXT_ENCRYPTION, encryption)
+                + _negotiate_context(CONTEXT_SIGNING, signing))
+
+    payload = bytes(header) + bytes(body)
+    payload += bytes(offset - len(payload)) + contexts
+    return b"\x00" + len(payload).to_bytes(3, "big") + payload
+
+
+def _algorithm_list(data, names):
+    """A counted list of 16-bit algorithm ids; None when it is cut off."""
+    if len(data) < 2:
+        return None
+    count = struct.unpack_from("<H", data, 0)[0]
+    if len(data) < 2 + count * 2:
+        return None
+    listed = []
+    for index in range(count):
+        number = struct.unpack_from("<H", data, 2 + index * 2)[0]
+        listed.append(names.get(number, f"0x{number:04x}"))
+    return listed
+
+
+def parse_signing_answer(raw):
+    """Which signing algorithms and encryption ciphers the 3.1.1 answer names.
+
+    Returns {"dialect", "signing_algorithms", "encryption_ciphers", "error"}.
+    The two lists stay None when the server sent no such context: a dialect
+    below 3.1.1 has no contexts at all, and a 3.1.1 server from before the
+    signing context signs with AES-128-CMAC by dialect default. None is
+    "not announced", not "nothing offered".
+    """
+    result = {"dialect": None, "signing_algorithms": None,
+              "encryption_ciphers": None, "error": ""}
+    if not raw or len(raw) < 4 + 64 + 64:
+        result["error"] = "answer too short"
+        return result
+    length = int.from_bytes(raw[1:4], "big")
+    if length + 4 > len(raw):
+        result["error"] = f"answer incomplete ({len(raw)} of {length + 4})"
+        return result
+
+    payload = raw[4:]
+    if payload[0:4] != b"\xfeSMB":
+        result["error"] = "not an SMB2 answer"
+        return result
+    status = struct.unpack_from("<I", payload, 8)[0]
+    if status != 0:
+        result["error"] = f"SMB status 0x{status:08x}"
+        return result
+
+    # Answer body from offset 64: DialectRevision at 4, NegotiateContextCount
+    # at 6, NegotiateContextOffset at 60.
+    body = payload[64:]
+    dialect = struct.unpack_from("<H", body, 4)[0]
+    result["dialect"] = f"{dialect >> 8}.{(dialect >> 4) & 0xF}.{dialect & 0xF}"
+    count = struct.unpack_from("<H", body, 6)[0]
+    offset = struct.unpack_from("<I", body, 60)[0]
+    if dialect != DIALECT_311 or count == 0:
+        return result
+    if offset < 64 + 64 or offset >= len(payload):
+        result["error"] = "negotiate context offset is outside the answer"
+        return result
+
+    position = offset
+    for _ in range(count):
+        if position + 8 > len(payload):
+            result["error"] = "negotiate context list is cut off"
+            return result
+        context_type, data_length = struct.unpack_from("<HH", payload, position)
+        data = payload[position + 8:position + 8 + data_length]
+        if len(data) < data_length:
+            result["error"] = "negotiate context data is cut off"
+            return result
+        if context_type == CONTEXT_SIGNING:
+            listed = _algorithm_list(data, SIGNING_ALGORITHMS)
+            if listed is None:
+                result["error"] = "signing capabilities are cut off"
+                return result
+            result["signing_algorithms"] = listed
+        elif context_type == CONTEXT_ENCRYPTION:
+            listed = _algorithm_list(data, ENCRYPTION_CIPHERS)
+            if listed is None:
+                result["error"] = "encryption capabilities are cut off"
+                return result
+            result["encryption_ciphers"] = listed
+        position += 8 + data_length
+        if position % 8:
+            position += 8 - position % 8
+    return result
+
+
+def probe_signing_capabilities(host, port=STANDARD_PORT, timeout=4):
+    """Ask an SMB server (3.1.1) which signing algorithms it offers. Never raises."""
+    result = {"reachable": False, "dialect": None, "signing_algorithms": None,
+              "encryption_ciphers": None, "error": ""}
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as connection:
+            connection.sendall(_negotiate_packet_with_contexts())
+            raw = _read_message(connection)
+    except (socket.timeout, TimeoutError):
+        result["error"] = "timeout"
+        return result
+    except OSError as error:
+        result["error"] = str(error)[:80]
+        return result
+    except Exception as error:            # noqa: BLE001 - never crash
+        result["error"] = str(error)[:80]
+        return result
+
+    read = parse_signing_answer(raw)
+    result.update(read)
+    result["reachable"] = not read.get("error")
+    return result
+
+
+def findings_signing_capabilities(result):
+    """The signing algorithms an SMB server offers - and what follows for CVE-2026-126983."""
+    result = result or {}
+    check = "smb-signing-algorithms"
+    if not result.get("reachable"):
+        return [{"check": check, "severity": "notice",
+                 "text": ("The SMB signing algorithms could not be read: "
+                          + (result.get("error") or "no reason given")
+                          + " - nothing was checked.")}]
+    dialect = result.get("dialect")
+    if dialect != "3.1.1":
+        return [{"check": check, "severity": "ok",
+                 "text": (f"The server negotiates SMB dialect {dialect}, not 3.1.1 - "
+                          "AES-128-GMAC signing (CVE-2026-126983) exists only in 3.1.1.")}]
+    algorithms = result.get("signing_algorithms")
+    ciphers = result.get("encryption_ciphers") or []
+    if algorithms is None:
+        return [{"check": check, "severity": "ok",
+                 "text": ("SMB 3.1.1 without an SMB2_SIGNING_CAPABILITIES context - the "
+                          "server signs with AES-128-CMAC; AES-128-GMAC (CVE-2026-126983) "
+                          "is not offered.")}]
+    if not algorithms:
+        return [{"check": check, "severity": "notice",
+                 "text": ("SMB 3.1.1 announces a signing algorithm list but names no "
+                          "algorithm - the list could not be read, nothing was checked.")}]
+    if algorithms == ["AES-128-GMAC"]:
+        tail = (" A client that signs with AES-128-GMAC reuses the nonce when SMB "
+                "Multichannel binds a second connection to a session (CVE-2026-126983) "
+                "- signatures become forgeable.")
+        if ciphers:
+            text = ("SMB 3.1.1 offers only AES-128-GMAC for signing; SMB encryption is "
+                    "offered (" + ", ".join(ciphers) + ")." + tail
+                    + " Mitigation: require SMB encryption on the share, or remove "
+                    "AES-128-GMAC from the signing order. Whether encryption is required "
+                    "and whether Multichannel is on is not measured.")
+        else:
+            text = ("SMB 3.1.1 offers only AES-128-GMAC for signing and no SMB "
+                    "encryption." + tail
+                    + " Mitigation: switch Multichannel off or remove AES-128-GMAC from "
+                    "the signing order. Whether Multichannel is on is not measured.")
+        return [{"check": check, "severity": "notice", "text": text}]
+    text = "SMB 3.1.1 offers signing algorithms " + ", ".join(algorithms)
+    if ciphers:
+        text += "; SMB encryption: " + ", ".join(ciphers)
+    if "AES-128-GMAC" in algorithms:
+        text += (" - AES-128-CMAC is offered as well, so AES-128-GMAC "
+                 "(CVE-2026-126983) is one of two choices")
+    text += "."
+    return [{"check": check, "severity": "ok", "text": text}]
 
 
 def _negotiate_packet_smb1():

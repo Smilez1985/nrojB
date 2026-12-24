@@ -694,10 +694,36 @@ via SMB Multichannel while the signing key stays — same key, same nonce,
 signatures forgeable. Samba fixed it on 10.12.2026 by removing AES-GMAC;
 Microsoft's advisory of 23.12.2026 lists Windows 11 23H2-26H2 and Server 2022 /
 2025 as affected and offers mitigations (SMB encryption, remove AES-GMAC from
-the signing order, disable Multichannel). What nrojb can measure today: the
-dialects and capabilities a server announces (above). Not measured yet: which
-signing algorithms are offered (SMB2_SIGNING_CAPABILITIES context) and whether
-Multichannel is on — that is the next SMB step, listed in the roadmap.
+the signing order, disable Multichannel).
+
+What nrojb measures: `smbcheck.probe_signing_capabilities` sends its own SMB
+3.1.1 NEGOTIATE once per reachable SMB host — with the three contexts a client
+sends anyway (pre-authentication SHA-512 plus salt, the four AES encryption
+ciphers, AES-128-CMAC and AES-128-GMAC) — and reads the answer's negotiate
+contexts: SMB2_SIGNING_CAPABILITIES names the signing algorithms the server
+offers, SMB2_ENCRYPTION_CAPABILITIES the encryption ciphers it offers.
+
+The verdict comes from us, the list is the measurement:
+
+- a server that negotiates 3.1.1 and offers only AES-128-GMAC is a `notice`,
+  naming the CVE, the encryption offer (or that there is none) and the
+  mitigations. Encryption being *offered* is not encryption being *required*;
+  the text says so;
+- AES-128-CMAC among the algorithms is `ok` — the vulnerable GMAC is one of
+  two choices, not the only one;
+- 3.1.1 without an SMB2_SIGNING_CAPABILITIES context is `ok`: that server
+  predates the context and signs with AES-128-CMAC by dialect default;
+- below 3.1.1 the context does not exist at all, and the flaw is a 3.1.1
+  one; that is `ok` and named;
+- no answer, a cut-off context or an SMB error status is a `notice` with the
+  reason — not checked is never clean.
+
+Two details measured 24.12.2026 on Samba 4.20.6: the server sends the
+encryption context only when the request carries the encryption capability bit
+(0x0040), and Samba 4.20.6 offers AES-128-GMAC as its only signing algorithm.
+Whether Multichannel is switched on does not show in the negotiate answer: the
+capability bit is an offer and Samba leaves it out with a single interface.
+That stays open in the roadmap.
 
 **MQTT without a login** is asked directly, without a tool: `mqttcheck.py`
 builds the few MQTT 3.1.1 bytes itself - CONNECT with a clean session and no

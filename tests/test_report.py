@@ -190,9 +190,20 @@ def test_leer():
     return fehler
 
 
+def test_pruefname_nicht_abgeschnitten():
+    print("Pruefname im Bericht bleibt ganz")
+    b = report.bericht_bauen({"checker": {"befunde": [
+        {"ip": "192.0.2.86", "target": "192.0.2.86:445",
+         "check": "smb-signing-algorithms", "severity": "notice",
+         "text": "x"}]}}, {})
+    name = b["checker"]["befunde"][0]["check"]
+    fehler = pruefe(name == "smb-signing-algorithms", f"vollstaendig: {name}")
+    return fehler
+
 def haupt():
     fehler = (test_aufbau() + test_markdown() + test_paket() + test_quellen() +
-              test_nicht_geprueft() + test_injection() + test_leer())
+              test_nicht_geprueft() + test_injection() + test_leer() +
+              test_pruefname_nicht_abgeschnitten())
     print(f"\nBefunde: {fehler}")
     return 1 if fehler else 0
 

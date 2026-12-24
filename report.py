@@ -178,7 +178,7 @@ def bericht_bauen(befunde, verlauf=None, katalog=None, zeit=None,
             "befunde": [{
                 "host": saeubern(b.get("ip"), 40),
                 "target": saeubern(b.get("target"), 60),
-                "check": saeubern(b.get("check"), 12),
+                "check": saeubern(b.get("check"), 24),
                 "severity": saeubern(b.get("severity"), 12),
                 "text": saeubern(b.get("text"), 200),
             } for b in ((befund_daten.get("checker") or {}).get("befunde") or [])],

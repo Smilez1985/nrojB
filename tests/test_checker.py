@@ -55,6 +55,10 @@ class Zaehler:
         self.guest_aufrufe = []
         self.guest_antwort = guest or {"tool": True, "guest": False, "shares": [],
                                        "error": "anonymous session refused"}
+        self.signing_aufrufe = []
+        self.signing_antwort = {"reachable": True, "dialect": "3.1.1",
+                                "signing_algorithms": ["AES-128-CMAC", "AES-128-GMAC"],
+                                "encryption_ciphers": ["AES-128-GCM"], "error": ""}
         self.smb2_aufrufe = []
         self.smb2_antwort = {"host": "x", "port": 445, "reachable": True, "error": "",
                              "tool": True, "signing": "possible", "dialects": {},
@@ -95,6 +99,10 @@ class Zaehler:
         self.guest_aufrufe.append((host, port))
         return json.loads(json.dumps(self.guest_antwort))
 
+    def signing(self, host, port=445, timeout=4):
+        self.signing_aufrufe.append((host, port))
+        return json.loads(json.dumps(self.signing_antwort))
+
     def smb2(self, host, port=445, timeout=30):
         self.smb2_aufrufe.append((host, port))
         return json.loads(json.dumps(self.smb2_antwort))
@@ -120,6 +128,7 @@ class Zaehler:
 
 def mit_ersatz(zaehler):
     checker.smbcheck.probe = zaehler.smb
+    checker.smbcheck.probe_signing_capabilities = zaehler.signing
     checker.smbguest.probe = zaehler.guest
     checker.nsecheck.probe_smb2_security = zaehler.smb2
     checker.nsecheck.probe_smb2_capabilities = zaehler.caps
@@ -183,8 +192,10 @@ def test_nur_wo_der_port_offen_ist():
     zeilen = checker.pruefe_host("192.0.2.10", ["445"])
     fehler += pruefe([a[1] for a in zaehler.smb_aufrufe] == [445], "445 wird geprueft")
     fehler += pruefe([z["check"] for z in zeilen]
-                     == ["smb", "smb-signing-nmap", "smb2-capabilities", "guest"],
-                     f"und liefert SMB-, nmap-Abgleich-, Capabilities- und Gast-Zeile "
+                     == ["smb", "smb-signing-algorithms", "smb-signing-nmap",
+                         "smb2-capabilities", "guest"],
+                     f"und liefert SMB-, Signing-Algorithmen-, nmap-Abgleich-, "
+                     f"Capabilities- und Gast-Zeile "
                      f"(war: {[z['check'] for z in zeilen]})")
     abgleich = [z for z in zeilen if z["check"] == "smb-signing-nmap"]
     fehler += pruefe(bool(abgleich) and abgleich[0]["severity"] == "ok",
@@ -340,6 +351,25 @@ def test_gastzugriff_landet_als_eigene_zeile():
     return fehler
 
 
+def test_nur_gmac_ist_notice():
+    """Nur AES-128-GMAC und keine Verschlüsselung: CVE-2026-126983 als notice."""
+    fehler = 0
+    zaehler = Zaehler()
+    zaehler.signing_antwort = {"reachable": True, "dialect": "3.1.1",
+                               "signing_algorithms": ["AES-128-GMAC"],
+                               "encryption_ciphers": [], "error": ""}
+    mit_ersatz(zaehler)
+    zeilen = checker.pruefe_host("192.0.2.19", ["445"])
+    zeile = [z for z in zeilen if z["check"] == "smb-signing-algorithms"]
+    fehler += pruefe(len(zeile) == 1 and zeile[0]["severity"] == "notice"
+                     and "CVE-2026-126983" in zeile[0]["text"],
+                     f"nur AES-128-GMAC wird notice (war: {zeile})")
+    fehler += pruefe(zeile[0]["measured"]["signing_algorithms"] == ["AES-128-GMAC"],
+                     "die Algorithmen stehen in measured")
+    fehler += pruefe([a[1] for a in zaehler.signing_aufrufe] == [445],
+                     "die 3.1.1-Aushandlung laeuft einmal ueber 445")
+    return fehler
+
 def test_tls_ciphers_landen_als_eigene_zeile():
     fehler = 0
     zaehler = Zaehler()
@@ -383,6 +413,7 @@ def main():
                  test_gastzugriff_landet_als_eigene_zeile,
                  test_http_methods_auffaellig_sind_notice,
                  test_smb_abgleich_widerspruch_ist_notice,
+                 test_nur_gmac_ist_notice,
                  test_tls_ciphers_landen_als_eigene_zeile, test_verdrahtung):
         print(f"\n{test.__name__} - {(test.__doc__ or '').strip()}")
         fehler += test()

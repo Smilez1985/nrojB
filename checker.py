@@ -114,6 +114,14 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
                                         "security_mode": ergebnis.get("security_mode"),
                                         "smb1": ergebnis.get("smb1")}})
         if ergebnis.get("reachable"):
+            verfahren = smbcheck.probe_signing_capabilities(ip, timeout=timeout)
+            for zeile in smbcheck.findings_signing_capabilities(verfahren):
+                zeilen.append({"ip": ip, "target": f"{ip}:{SMB_PORT}",
+                               "check": zeile["check"], "severity": zeile["severity"],
+                               "text": zeile["text"],
+                               "measured": {"dialect": verfahren.get("dialect"),
+                                            "signing_algorithms": verfahren.get("signing_algorithms"),
+                                            "encryption_ciphers": verfahren.get("encryption_ciphers")}})
             quergeprueft = nsecheck.probe_smb2_security(ip, int(SMB_PORT),
                                                        timeout=max(10, timeout * 5))
             for zeile in nsecheck.findings_smb2_security(
