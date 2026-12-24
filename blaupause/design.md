@@ -678,6 +678,27 @@ into the same three values. Equal values confirm (`ok`); a contradiction is a
 `notice` that says the two measurements disagree and that neither alone should
 be trusted; nmap's own wording is quoted, not adopted.
 
+`smb2-capabilities` (safe) completes the SMB picture: it lists the SMB2+
+dialects a server offers and their capabilities (Distributed File System,
+Leasing, Multi-credit operations, Encryption). It does not speak about SMBv1
+or guest access — those stay with our own probes (`smbcheck.probe_smb1`,
+`smbguest`). The checker compares the dialect our negotiate picked with nmap's
+list: present -> `ok` naming the capabilities of that dialect (and that
+encryption is offered when it is), absent -> `notice` ("the two measurements
+disagree").
+
+**SMB signing with AES-GMAC (CVE-2026-126983, December 2026).** The flaw is in
+the SMB 3.1.1 protocol: the AES-128-GMAC signing nonce is derived from the
+message ID, which resets when a session is bound to an additional connection
+via SMB Multichannel while the signing key stays — same key, same nonce,
+signatures forgeable. Samba fixed it on 10.12.2026 by removing AES-GMAC;
+Microsoft's advisory of 23.12.2026 lists Windows 11 23H2-26H2 and Server 2022 /
+2025 as affected and offers mitigations (SMB encryption, remove AES-GMAC from
+the signing order, disable Multichannel). What nrojb can measure today: the
+dialects and capabilities a server announces (above). Not measured yet: which
+signing algorithms are offered (SMB2_SIGNING_CAPABILITIES context) and whether
+Multichannel is on — that is the next SMB step, listed in the roadmap.
+
 **MQTT without a login** is asked directly, without a tool: `mqttcheck.py`
 builds the few MQTT 3.1.1 bytes itself - CONNECT with a clean session and no
 credentials, SUBSCRIBE to exactly one `$SYS` topic (`$SYS/broker/version`),

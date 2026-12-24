@@ -124,6 +124,16 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
                                "measured": {"signing": quergeprueft.get("signing"),
                                             "text": quergeprueft.get("text"),
                                             "own": ergebnis.get("signing")}})
+            faehigkeiten = nsecheck.probe_smb2_capabilities(ip, int(SMB_PORT),
+                                                            timeout=max(10, timeout * 5))
+            for zeile in nsecheck.findings_smb2_capabilities(
+                    faehigkeiten, ergebnis.get("dialect")):
+                zeilen.append({"ip": ip, "target": f"{ip}:{SMB_PORT}",
+                               "check": zeile["check"], "severity": zeile["severity"],
+                               "text": zeile["text"],
+                               "measured": {"dialects": sorted((faehigkeiten.get("dialects")
+                                                                or {}).keys()),
+                                            "own": ergebnis.get("dialect")}})
             gast = smbguest.probe(ip, timeout=max(8, timeout * 2))
             for zeile in smbguest.findings(gast):
                 zeilen.append({"ip": ip, "target": f"{ip}:{SMB_PORT}",

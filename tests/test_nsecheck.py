@@ -408,6 +408,85 @@ def test_smb2_probe_call():
     return failures
 
 
+XML_CAPS = '''<?xml version="1.0" encoding="UTF-8"?>
+<nmaprun scanner="nmap" args="nmap" start="0" version="7.95" xmloutputversion="1.05">
+<host><status state="up"/><address addr="192.0.2.11" addrtype="ipv4"/>
+<ports><port protocol="tcp" portid="445"><state state="open"/>
+<service name="microsoft-ds" method="table" conf="3"/></port></ports>
+<hostscript><script id="smb2-capabilities" output="...">
+{tables}
+</script></hostscript></host></nmaprun>
+'''
+
+def xml_caps(dialects):
+    tables = "".join(
+        '<table key="%s">%s</table>' % (key, "".join(f"<elem>{c}</elem>" for c in caps))
+        for key, caps in dialects.items())
+    return XML_CAPS.format(tables=tables)
+
+
+def test_smb2_capabilities():
+    """smb2-capabilities: dialect list cross-checked with our negotiated dialect."""
+    failures = 0
+    data = nsecheck.parse(xml_caps({"3:0:2": ["Distributed File System", "Leasing"],
+                                    "3:1:1": ["Distributed File System", "Encryption"]}))
+    failures += check(data["scripts"]["smb2-capabilities"]["3:0:2"]
+                      == ["Distributed File System", "Leasing"],
+                      "dialect tables are read from the hostscript")
+    result = {"host": "192.0.2.11", "port": 445, "reachable": True, "error": "",
+              "tool": True,
+              "dialects": {"3:0:2": ["Distributed File System", "Leasing"],
+                           "3:1:1": ["Distributed File System", "Encryption"]}}
+    lines = nsecheck.findings_smb2_capabilities(result, own_dialect="3.0.2")
+    failures += check(len(lines) == 1 and lines[0]["check"] == "smb2-capabilities"
+                      and lines[0]["severity"] == "ok"
+                      and "3.0.2" in lines[0]["text"]
+                      and "Leasing" in lines[0]["text"],
+                      "our dialect found in nmap's list -> ok with capabilities")
+    lines = nsecheck.findings_smb2_capabilities(result, own_dialect="3.1.1")
+    failures += check("encryption offered" in lines[0]["text"].lower(),
+                      "an offered encryption capability is named")
+    lines = nsecheck.findings_smb2_capabilities(result, own_dialect="2.0.2")
+    failures += check(lines[0]["severity"] == "notice" and "disagree" in lines[0]["text"],
+                      "a dialect missing from nmap's list is a notice")
+    failures += check("nmap is not installed" in
+                      nsecheck.findings_smb2_capabilities({"tool": False})[0]["text"],
+                      "a missing nmap is a finding")
+    failures += check("nothing was checked" in nsecheck.findings_smb2_capabilities(
+        {"tool": True, "reachable": False, "error": "script smb2-capabilities delivered nothing"})[0]["text"],
+        "an empty answer is named as not checked")
+    failures += check(nsecheck._smb_dialect_key("3.0.2") == "3:0:2"
+                      and nsecheck._smb_dialect_key("") is None
+                      and nsecheck._smb_dialect_key("3.0") is None,
+                      "dialect keys map and reject nonsense")
+    return failures
+
+
+def test_smb2_caps_probe_call():
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "nmap")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\nprintf '%s\\n' \"$@\" > " + tmp + "/args\n")
+            handle.write("cat " + tmp + "/answer.xml\n")
+        os.chmod(path, stat.S_IRWXU)
+        with open(os.path.join(tmp, "answer.xml"), "w", encoding="utf-8") as handle:
+            handle.write(xml_caps({"3:0:2": ["Distributed File System"]}))
+        old = os.environ.get("PATH", "")
+        os.environ["PATH"] = tmp + os.pathsep + old
+        try:
+            result = nsecheck.probe_smb2_capabilities("192.0.2.11", 445, timeout=10)
+            with open(os.path.join(tmp, "args"), encoding="utf-8") as handle:
+                arguments = handle.read().split()
+        finally:
+            os.environ["PATH"] = old
+    failures += check(result["reachable"] and "3:0:2" in result["dialects"],
+                      f"dialect list arrives: {list(result.get('dialects', {}))}")
+    failures += check("smb2-capabilities" in arguments and "445" in arguments,
+                      "the port and the script were on the line")
+    return failures
+
+
 def main():
     print("=== nmap scripts as a measurement")
     failures = 0
@@ -416,7 +495,8 @@ def main():
                  test_missing_tool_is_a_finding, test_call_through_a_real_program,
                  test_auth_methods, test_http_methods, test_http_probe_call,
                  test_tls_ciphers, test_tls_probe_call,
-                 test_smb2_security_mode, test_smb2_probe_call):
+                 test_smb2_security_mode, test_smb2_probe_call,
+                 test_smb2_capabilities, test_smb2_caps_probe_call):
         print(f"--- {test.__name__}")
         failures += test()
     print("=== " + ("all good" if not failures else f"{failures} FAILURES"))

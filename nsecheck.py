@@ -30,6 +30,7 @@ WEAK_PROTOCOLS = ("SSLv2", "SSLv3", "TLSv1.0", "TLSv1.1")
 WEAK_CIPHER_WORDS = ("RC4", "3DES", "DES-", "NULL", "EXPORT", "MD5", "ANON")
 HTTP_RISKY = ("PUT", "DELETE", "TRACE", "CONNECT")
 SMB_SECURITY_SCRIPTS = ("smb2-security-mode",)
+SMB_CAP_SCRIPTS = ("smb2-capabilities",)
 
 # Algorithms considered weak today, kept short and justified: SHA-1 in KEX and
 # signatures (Terrapin, SHAttered), CBC modes (padding oracles), arcfour/3des/des
@@ -350,6 +351,75 @@ def findings_smb2_security(result, own_signing=None):
     return [{"check": "smb-signing-nmap", "severity": "notice",
              "text": ("smb2-security-mode answered, but its sentence could not be "
                       f"read as a signing state ('{text}').")}]
+
+
+def probe_smb2_capabilities(host, port=445, timeout=30):
+    """Which SMB2+ dialects and capabilities a server offers (nmap, safe)."""
+    result = {"host": host, "port": port, "reachable": False, "error": "",
+              "tool": tool_present(), "dialects": {}}
+    finished = run_nmap(host, port, SMB_CAP_SCRIPTS, timeout=timeout)
+    if not finished["ok"]:
+        result["error"] = finished["error"] or "nmap without output"
+        return result
+    read = parse(finished["xml"])
+    if read["error"]:
+        result["error"] = read["error"]
+        return result
+    tables = read["scripts"].get("smb2-capabilities")
+    if tables is None:
+        result["error"] = "script smb2-capabilities delivered nothing"
+        return result
+    dialects = {key: list(elements) for key, elements in tables.items()
+                if key and elements}
+    if not dialects:
+        result["error"] = "smb2-capabilities answered without a dialect list"
+        return result
+    result["reachable"] = True
+    result["dialects"] = dialects
+    return result
+
+
+def _smb_dialect_key(dialect):
+    """'3.0.2' (our negotiate) -> '3:0:2' (nmap's key); None if unreadable."""
+    parts = str(dialect or "").split(".")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        return None
+    return ":".join(parts)
+
+
+def findings_smb2_capabilities(result, own_dialect=None):
+    """Cross-check: the dialect we negotiated must be in nmap's offered list."""
+    result = result or {}
+    if not result.get("tool", tool_present()):
+        return [{"check": "smb2-capabilities", "severity": "notice",
+                 "text": ("nmap is not installed - the SMB dialects and "
+                          "capabilities were not checked. Missing is not clean.")}]
+    dialects = result.get("dialects") or {}
+    if not result.get("reachable") or not dialects:
+        return [{"check": "smb2-capabilities", "severity": "notice",
+                 "text": ("The SMB2 dialects and capabilities could not be read: "
+                          + (result.get("error") or "no reason given")
+                          + " - nothing was checked.")}]
+    namen = ", ".join(sorted(dialects))
+    key = _smb_dialect_key(own_dialect)
+    if key and key not in dialects:
+        return [{"check": "smb2-capabilities", "severity": "notice",
+                 "text": (f"The two measurements disagree: our negotiate chose "
+                          f"dialect {own_dialect}, nmap's smb2-capabilities does "
+                          f"not list it (offered: {namen}). Measure again.")}]
+    caps = []
+    for capability in dialects.get(key or "", []):
+        if capability and capability not in caps:
+            caps.append(capability)
+    text = f"nmap lists SMB dialects {namen}"
+    if key:
+        text += f" - our negotiated {own_dialect} is among them"
+    if caps:
+        text += f"; capabilities of {own_dialect}: {', '.join(caps)}"
+        if any("encryption" in c.lower() for c in caps):
+            text += " (SMB encryption offered - the protection against session tampering)"
+    text += "."
+    return [{"check": "smb2-capabilities", "severity": "ok", "text": text}]
 
 
 def probe(host, port=STANDARD_PORT, timeout=90):

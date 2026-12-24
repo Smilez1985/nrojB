@@ -51,6 +51,8 @@ The rebuild as nrojb: a scanner instead of an attack tool, with its own checks.
   `ssl-enum-ciphers`); old protocols and weak ciphers stand out as a notice.
 - SMB signing is cross-checked with nmap's `smb2-security-mode`; two
   measurements that disagree are reported as a notice.
+- SMB dialects and capabilities are listed (nmap's `smb2-capabilities`) and
+  cross-checked with the dialect our own negotiate picks.
 - Devices answering SNMP on port 161 with the default community `public` are
   reported, with the sysDescr and sysName they volunteer.
 - MQTT brokers that accept anonymous clients are reported (anonymous CONNECT

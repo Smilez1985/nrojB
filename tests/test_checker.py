@@ -59,6 +59,11 @@ class Zaehler:
         self.smb2_antwort = {"host": "x", "port": 445, "reachable": True, "error": "",
                              "tool": True, "signing": "possible", "dialects": {},
                              "text": "Message signing enabled but not required"}
+        self.caps_aufrufe = []
+        self.caps_antwort = {"host": "x", "port": 445, "reachable": True, "error": "",
+                             "tool": True,
+                             "dialects": {"3:0:2": ["Distributed File System", "Leasing"],
+                                          "3:1:1": ["Distributed File System", "Encryption"]}}
         self.http_aufrufe = []
         self.http_antwort = {"host": "x", "port": 80, "reachable": True, "error": "",
                              "tool": True, "methods": ["GET", "HEAD", "POST", "OPTIONS"]}
@@ -94,6 +99,10 @@ class Zaehler:
         self.smb2_aufrufe.append((host, port))
         return json.loads(json.dumps(self.smb2_antwort))
 
+    def caps(self, host, port=445, timeout=30):
+        self.caps_aufrufe.append((host, port))
+        return json.loads(json.dumps(self.caps_antwort))
+
     def http_methods(self, host, port=80, timeout=30):
         self.http_aufrufe.append((host, port))
         return json.loads(json.dumps(self.http_antwort))
@@ -113,6 +122,7 @@ def mit_ersatz(zaehler):
     checker.smbcheck.probe = zaehler.smb
     checker.smbguest.probe = zaehler.guest
     checker.nsecheck.probe_smb2_security = zaehler.smb2
+    checker.nsecheck.probe_smb2_capabilities = zaehler.caps
     checker.nsecheck.probe_http = zaehler.http_methods
     checker.nsecheck.probe_tls = zaehler.tls
     checker.webcheck.pruefe = zaehler.web
@@ -172,12 +182,17 @@ def test_nur_wo_der_port_offen_ist():
 
     zeilen = checker.pruefe_host("192.0.2.10", ["445"])
     fehler += pruefe([a[1] for a in zaehler.smb_aufrufe] == [445], "445 wird geprueft")
-    fehler += pruefe([z["check"] for z in zeilen] == ["smb", "smb-signing-nmap", "guest"],
-                     f"und liefert SMB-, nmap-Abgleich- und Gast-Zeile "
+    fehler += pruefe([z["check"] for z in zeilen]
+                     == ["smb", "smb-signing-nmap", "smb2-capabilities", "guest"],
+                     f"und liefert SMB-, nmap-Abgleich-, Capabilities- und Gast-Zeile "
                      f"(war: {[z['check'] for z in zeilen]})")
     abgleich = [z for z in zeilen if z["check"] == "smb-signing-nmap"]
     fehler += pruefe(bool(abgleich) and abgleich[0]["severity"] == "ok",
                      "gleiche Messung von nmap bestaetigt -> ok")
+    caps = [z for z in zeilen if z["check"] == "smb2-capabilities"]
+    fehler += pruefe(bool(caps) and caps[0]["severity"] == "ok"
+                     and "3.0.2" in caps[0]["text"],
+                     "Capabilities-Zeile bestaetigt unseren Dialekt")
     return fehler
 
 
