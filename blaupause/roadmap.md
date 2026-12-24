@@ -19,10 +19,11 @@ full of `[x]` claims "nothing open" after a year and is wrong.
 - [ ] **More of nmap's safe scripts**
       `nsecheck.py` runs an explicit script list and parses the XML: on port 22
       `ssh2-enum-algos` + `ssh-auth-methods`, on the first open web port per
-      host `http-methods`, on the first open TLS port `ssl-enum-ciphers`;
-      missing nmap or a missing script is a named finding. Next step:
-      `smb2-security-mode` as a cross-check for our own SMB signing negotiate,
-      always `safe` only, wording ours.
+      host `http-methods`, on the first open TLS port `ssl-enum-ciphers`,
+      on reachable SMB hosts `smb2-security-mode` as a cross-check for our own
+      signing negotiate; missing nmap or a missing script is a named finding.
+      Next step: `smb2-capabilities` as a cross-check for SMBv1 and guest
+      access, always `safe` only, wording ours.
 
 - [ ] **Small tools for what we cannot measure ourselves**
       In use: `delv` (dnscheck, where the two DNSSEC probes disagree),

@@ -49,6 +49,8 @@ The rebuild as nrojb: a scanner instead of an attack tool, with its own checks.
   write and echo methods such as PUT, DELETE or TRACE stand out as a notice.
 - TLS services report their protocols and cipher list (nmap's
   `ssl-enum-ciphers`); old protocols and weak ciphers stand out as a notice.
+- SMB signing is cross-checked with nmap's `smb2-security-mode`; two
+  measurements that disagree are reported as a notice.
 - Devices answering SNMP on port 161 with the default community `public` are
   reported, with the sysDescr and sysName they volunteer.
 - MQTT brokers that accept anonymous clients are reported (anonymous CONNECT

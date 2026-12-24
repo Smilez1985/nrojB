@@ -670,6 +670,14 @@ MD5, anonymous) are a `notice` and are named; otherwise the row is an `ok`
 naming the protocols and the least strength. nmap's own wording is not copied
 - the grade is a measurement, the sentence is ours.
 
+**SMB signing cross-check.** Our own negotiate (`smbcheck.py`) is the primary
+measurement; on top of it `nsecheck` runs nmap's `smb2-security-mode` (safe)
+once per reachable SMB host and translates its sentence ("enabled but not
+required" -> possible, "enabled and required" -> required, "disabled" -> none)
+into the same three values. Equal values confirm (`ok`); a contradiction is a
+`notice` that says the two measurements disagree and that neither alone should
+be trusted; nmap's own wording is quoted, not adopted.
+
 **MQTT without a login** is asked directly, without a tool: `mqttcheck.py`
 builds the few MQTT 3.1.1 bytes itself - CONNECT with a clean session and no
 credentials, SUBSCRIBE to exactly one `$SYS` topic (`$SYS/broker/version`),

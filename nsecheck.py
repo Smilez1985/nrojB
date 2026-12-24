@@ -29,6 +29,7 @@ TLS_PORTS = ("443", "8443", "9443")
 WEAK_PROTOCOLS = ("SSLv2", "SSLv3", "TLSv1.0", "TLSv1.1")
 WEAK_CIPHER_WORDS = ("RC4", "3DES", "DES-", "NULL", "EXPORT", "MD5", "ANON")
 HTTP_RISKY = ("PUT", "DELETE", "TRACE", "CONNECT")
+SMB_SECURITY_SCRIPTS = ("smb2-security-mode",)
 
 # Algorithms considered weak today, kept short and justified: SHA-1 in KEX and
 # signatures (Terrapin, SHAttered), CBC modes (padding oracles), arcfour/3des/des
@@ -273,6 +274,83 @@ def findings_http(result):
     return [{"check": "http-methods", "severity": "ok",
              "text": ("The web server allows only common methods: "
                       + ", ".join(methoden) + ".")}]
+
+def _smb_signing_aus_text(text):
+    """Translate nmap's sentence into our three values."""
+    low = (text or "").lower()
+    if "required" in low and "not required" not in low:
+        return "required"
+    if "not required" in low or "but not required" in low:
+        return "possible"
+    if "not enabled" in low or "disabled" in low or "without signing" in low:
+        return "none"
+    return None
+
+
+def probe_smb2_security(host, port=445, timeout=30):
+    """Ask nmap's smb2-security-mode once - a cross-check for our own negotiate."""
+    result = {"host": host, "port": port, "reachable": False, "error": "",
+              "tool": tool_present(), "signing": "unknown", "dialects": {},
+              "text": ""}
+    finished = run_nmap(host, port, SMB_SECURITY_SCRIPTS, timeout=timeout)
+    if not finished["ok"]:
+        result["error"] = finished["error"] or "nmap without output"
+        return result
+    read = parse(finished["xml"])
+    if read["error"]:
+        result["error"] = read["error"]
+        return result
+    tables = read["scripts"].get("smb2-security-mode")
+    if tables is None:
+        result["error"] = "script smb2-security-mode delivered nothing"
+        return result
+    values = {}
+    for key, elements in tables.items():
+        text = " ".join(elements).strip()
+        if text:
+            values[key] = text
+    if not values:
+        result["error"] = "smb2-security-mode answered without a message"
+        return result
+    result["reachable"] = True
+    result["dialects"] = values
+    first = next(iter(values.values()))
+    result["text"] = first[:160]
+    result["signing"] = _smb_signing_aus_text(first) or "unknown"
+    return result
+
+
+def findings_smb2_security(result, own_signing=None):
+    """Cross-check against our own SMB negotiate; a contradiction is a notice."""
+    result = result or {}
+    if not result.get("tool", tool_present()):
+        return [{"check": "smb-signing-nmap", "severity": "notice",
+                 "text": ("nmap is not installed - the SMB signing cross-check "
+                          "was not run. Missing is not clean.")}]
+    if not result.get("reachable"):
+        return [{"check": "smb-signing-nmap", "severity": "notice",
+                 "text": ("The SMB2 security mode could not be read: "
+                          + (result.get("error") or "no reason given")
+                          + " - nothing was checked.")}]
+    sign = result.get("signing") or "unknown"
+    text = result.get("text") or ""
+    if own_signing and sign != "unknown" and own_signing != sign:
+        return [{"check": "smb-signing-nmap", "severity": "notice",
+                 "text": (f"The two measurements disagree: our own negotiate says "
+                          f"'{own_signing}', nmap's smb2-security-mode says "
+                          f"'{sign}' ('{text}'). Measure again; do not trust one "
+                          "of them alone.")}]
+    if sign == "none":
+        return [{"check": "smb-signing-nmap", "severity": "notice",
+                 "text": (f"nmap confirms: SMB2 signing is off ('{text}').")}]
+    if sign in ("possible", "required"):
+        return [{"check": "smb-signing-nmap", "severity": "ok",
+                 "text": (f"nmap confirms our measurement: signing '{sign}' "
+                          f"('{text}').")}]
+    return [{"check": "smb-signing-nmap", "severity": "notice",
+             "text": ("smb2-security-mode answered, but its sentence could not be "
+                      f"read as a signing state ('{text}').")}]
+
 
 def probe(host, port=STANDARD_PORT, timeout=90):
     """One SSH service, one measurement. Result as a dict."""

@@ -335,6 +335,79 @@ def test_tls_probe_call():
     return failures
 
 
+XML_SMB = '''<?xml version="1.0" encoding="UTF-8"?>
+<nmaprun scanner="nmap" args="nmap" start="0" version="7.95" xmloutputversion="1.05">
+<host><status state="up"/><address addr="192.0.2.11" addrtype="ipv4"/>
+<ports><port protocol="tcp" portid="445"><state state="open"/>
+<service name="microsoft-ds" method="table" conf="3"/></port></ports>
+<hostscript><script id="smb2-security-mode" output="...">
+<table key="3:1:1"><elem>{text}</elem></table>
+</script></hostscript></host></nmaprun>
+'''
+
+def xml_smb(text):
+    return XML_SMB.format(text=text)
+
+def test_smb2_security_mode():
+    """smb2-security-mode: a cross-check for our own negotiate."""
+    failures = 0
+    data = nsecheck.parse(xml_smb("Message signing enabled but not required"))
+    failures += check(data["scripts"]["smb2-security-mode"]["3:1:1"]
+                      == ["Message signing enabled but not required"],
+                      "the sentence is read from the hostscript table")
+    base = {"host": "192.0.2.11", "port": 445, "reachable": True, "error": "",
+            "tool": True, "signing": "possible", "dialects": {"3:1:1": "x"},
+            "text": "Message signing enabled but not required"}
+    lines = nsecheck.findings_smb2_security(base, own_signing="possible")
+    failures += check(len(lines) == 1 and lines[0]["check"] == "smb-signing-nmap"
+                      and lines[0]["severity"] == "ok",
+                      "same value from both sides is an ok")
+    lines = nsecheck.findings_smb2_security(dict(base, signing="required",
+                                                 text="Message signing enabled and required"),
+                                            own_signing="possible")
+    failures += check(lines[0]["severity"] == "notice" and "disagree" in lines[0]["text"],
+                      "a contradiction between the two measurements is a notice")
+    lines = nsecheck.findings_smb2_security(dict(base, signing="none",
+                                                 text="Message signing disabled"), own_signing="none")
+    failures += check(lines[0]["severity"] == "notice" and "signing is off" in lines[0]["text"],
+                      "no signing at all is a notice")
+    failures += check("nmap is not installed" in nsecheck.findings_smb2_security({"tool": False})[0]["text"],
+                      "a missing nmap is a finding")
+    failures += check("nothing was checked" in nsecheck.findings_smb2_security(
+        {"tool": True, "reachable": False, "error": "script smb2-security-mode delivered nothing"})[0]["text"],
+        "an empty answer is named as not checked")
+    failures += check(nsecheck._smb_signing_aus_text("Message signing enabled and required") == "required"
+                      and nsecheck._smb_signing_aus_text("Message signing enabled but not required") == "possible"
+                      and nsecheck._smb_signing_aus_text("Message signing disabled") == "none",
+                      "the three sentences map to the three values")
+    return failures
+
+
+def test_smb2_probe_call():
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "nmap")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\nprintf '%s\\n' \"$@\" > " + tmp + "/args\n")
+            handle.write("cat " + tmp + "/answer.xml\n")
+        os.chmod(path, stat.S_IRWXU)
+        with open(os.path.join(tmp, "answer.xml"), "w", encoding="utf-8") as handle:
+            handle.write(xml_smb("Message signing enabled but not required"))
+        old = os.environ.get("PATH", "")
+        os.environ["PATH"] = tmp + os.pathsep + old
+        try:
+            result = nsecheck.probe_smb2_security("192.0.2.11", 445, timeout=10)
+            with open(os.path.join(tmp, "args"), encoding="utf-8") as handle:
+                arguments = handle.read().split()
+        finally:
+            os.environ["PATH"] = old
+    failures += check(result["reachable"] and result["signing"] == "possible",
+                      f"signing arrives: {result.get('signing')}")
+    failures += check("smb2-security-mode" in arguments and "445" in arguments,
+                      "the port and the script were on the line")
+    return failures
+
+
 def main():
     print("=== nmap scripts as a measurement")
     failures = 0
@@ -342,7 +415,8 @@ def main():
                  test_missing_strict_kex, test_clean_service_is_an_ok,
                  test_missing_tool_is_a_finding, test_call_through_a_real_program,
                  test_auth_methods, test_http_methods, test_http_probe_call,
-                 test_tls_ciphers, test_tls_probe_call):
+                 test_tls_ciphers, test_tls_probe_call,
+                 test_smb2_security_mode, test_smb2_probe_call):
         print(f"--- {test.__name__}")
         failures += test()
     print("=== " + ("all good" if not failures else f"{failures} FAILURES"))
