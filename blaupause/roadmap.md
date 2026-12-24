@@ -25,16 +25,6 @@ full of `[x]` claims "nothing open" after a year and is wrong.
       script is a named finding. Next step: `dns-zone-transfer` and
       `recursion`, always `safe` only, wording ours.
 
-- [ ] **SMB Multichannel state (CVE-2026-126983)**
-      The signing algorithms and the encryption offer are measured now (3.1.1
-      negotiate context). What does not show there is whether Multichannel is
-      on — and the flaw needs it. The negotiate answer's capability bit is an
-      offer, not proof: Samba 4.20.6 leaves it out with a single interface
-      (measured 24.12.2026). Next step: decide whether a guest session
-      (smbclient, allowed, list only) may query the interface list — without
-      it the notice stays "signing offers only AES-GMAC" and says what it
-      cannot see.
-
 - [ ] **Small tools for what we cannot measure ourselves**
       In use: `delv` (dnscheck, where the two DNSSEC probes disagree),
       `smbclient` (smbguest, guest login; allowed by the owner 19.12.2026, list

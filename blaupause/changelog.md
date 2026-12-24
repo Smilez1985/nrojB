@@ -56,6 +56,10 @@ The rebuild as nrojb: a scanner instead of an attack tool, with its own checks.
 - SMB 3.1.1 servers report which signing algorithms they offer (AES-128-CMAC,
   AES-128-GMAC) and which SMB encryption ciphers; a server that offers only
   AES-128-GMAC stands out as a notice with the CVE-2026-126983 context.
+- SMB Multichannel is measured directly: when a server offers only
+  AES-128-GMAC for signing, nrojb asks it for its interface list over a guest
+  session and says whether the condition for CVE-2026-126983 is met, refused
+  or could not be measured.
 - Devices answering SNMP on port 161 with the default community `public` are
   reported, with the sysDescr and sysName they volunteer.
 - MQTT brokers that accept anonymous clients are reported (anonymous CONNECT

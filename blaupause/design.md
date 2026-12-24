@@ -596,6 +596,14 @@ exit code and the share lines. Accepted -> `notice` with the share names;
 refused -> `ok`; nothing determined (network error, timeout) -> `notice`; a
 missing `smbclient` is named in the finding, never skipped.
 
+Since 25.12.2026 the same allowance covers one more guest session: the
+interface list for SMB Multichannel (below, CVE-2026-126983). It is started
+only when the signing list names AES-128-GMAC alone - the one case where the
+answer decides anything. `smbclient` has no command for that query, so
+`smbchannel.py` builds the session itself: NTLMSSP with a user name and an
+empty password (the server maps it to its guest account), tree connect to
+IPC$, one IOCTL. No file is opened, listed or written.
+
 **Not measured, on purpose:** whether a share can actually be read or
 written. No file is opened, listed or written - the check stops at the list.
 An unanswered SMB1 or guest probe is written as "not determined"; silence is
@@ -721,9 +729,27 @@ The verdict comes from us, the list is the measurement:
 Two details measured 24.12.2026 on Samba 4.20.6: the server sends the
 encryption context only when the request carries the encryption capability bit
 (0x0040), and Samba 4.20.6 offers AES-128-GMAC as its only signing algorithm.
-Whether Multichannel is switched on does not show in the negotiate answer: the
-capability bit is an offer and Samba leaves it out with a single interface.
-That stays open in the roadmap.
+Whether Multichannel is switched on does not show in the negotiate answer -
+the capability bit is an offer, and Samba leaves it out with a single
+interface (measured 24.12.2026). It shows in the interface list a server
+sends for `FSCTL_QUERY_NETWORK_INTERFACE_INFO` (0x001401FC), and `smbchannel.py`
+asks for it: only when the signing list named AES-128-GMAC alone, over a guest
+session as described above. The list is the measurement; the sentence is ours:
+
+- two or more interfaces -> the condition for the flaw is met, the addresses
+  are named;
+- one interface -> a second connection over the same NIC (RSS) is still
+  possible, the condition is not ruled out;
+- the query is refused (`STATUS_NOT_SUPPORTED`, `STATUS_INVALID_DEVICE_REQUEST`,
+  `STATUS_FS_DRIVER_REQUIRED`) -> Multichannel is not offered, the flaw cannot
+  be triggered over it;
+- a refused guest logon (Windows with signing required, a server without a
+  guest account) or any other error -> "could not be measured" with the
+  reason; an empty list is "not determined", not "no".
+
+The module does not sign. A server that requires signing is named as refused,
+not emulated. What the list says is an offer: whether a client then actually
+uses Multichannel cannot be seen from outside.
 
 **MQTT without a login** is asked directly, without a tool: `mqttcheck.py`
 builds the few MQTT 3.1.1 bytes itself - CONNECT with a clean session and no

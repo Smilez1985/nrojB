@@ -25,6 +25,7 @@ import discover
 import dnscheck
 import mqttcheck
 import nsecheck
+import smbchannel
 import smbcheck
 import smbguest
 import snmpcheck
@@ -115,13 +116,20 @@ def pruefe_host(ip, ports, timeout=4, nur_web=False):
                                         "smb1": ergebnis.get("smb1")}})
         if ergebnis.get("reachable"):
             verfahren = smbcheck.probe_signing_capabilities(ip, timeout=timeout)
-            for zeile in smbcheck.findings_signing_capabilities(verfahren):
+            # Die Gastsitzung nur, wo die Signierliste sie zur Frage macht:
+            # nur AES-128-GMAC - dann entscheidet Multichannel ueber die CVE.
+            kanal = None
+            if smbcheck.needs_multichannel(verfahren):
+                kanal = smbchannel.query(ip, timeout=max(4, timeout))
+            for zeile in smbcheck.findings_signing_capabilities(verfahren, kanal):
                 zeilen.append({"ip": ip, "target": f"{ip}:{SMB_PORT}",
                                "check": zeile["check"], "severity": zeile["severity"],
                                "text": zeile["text"],
                                "measured": {"dialect": verfahren.get("dialect"),
                                             "signing_algorithms": verfahren.get("signing_algorithms"),
-                                            "encryption_ciphers": verfahren.get("encryption_ciphers")}})
+                                            "encryption_ciphers": verfahren.get("encryption_ciphers"),
+                                            "multichannel": (kanal or {}).get("interfaces"),
+                                            "multichannel_error": (kanal or {}).get("error")}})
             quergeprueft = nsecheck.probe_smb2_security(ip, int(SMB_PORT),
                                                        timeout=max(10, timeout * 5))
             for zeile in nsecheck.findings_smb2_security(

@@ -342,6 +342,50 @@ def test_signing_verdict():
     return failures
 
 
+def test_multichannel_verdict():
+    print("Multichannel sentence in the verdict")
+    failures = 0
+    only_gmac = {"reachable": True, "dialect": "3.1.1",
+                 "signing_algorithms": ["AES-128-GMAC"], "encryption_ciphers": None}
+    failures += check(smbcheck.needs_multichannel(only_gmac),
+                      "only GMAC asks the Multichannel question")
+    both = dict(only_gmac, signing_algorithms=["AES-128-CMAC", "AES-128-GMAC"])
+    failures += check(not smbcheck.needs_multichannel(both),
+                      "CMAC alongside: no Multichannel session")
+    failures += check(not smbcheck.needs_multichannel(
+        {"reachable": False, "dialect": "3.1.1", "signing_algorithms": ["AES-128-GMAC"]}),
+        "unreachable host: no session")
+    text = smbcheck.findings_signing_capabilities(only_gmac)[0]["text"]
+    failures += check("not measured" in text, "without the query the text says so")
+
+    two = {"reachable": True, "session": "guest", "error": "",
+           "interfaces": [{"address": "192.0.2.10"}, {"address": "192.0.2.11"}]}
+    text = smbcheck.findings_signing_capabilities(only_gmac, two)[0]["text"]
+    failures += check("2 interfaces" in text and "192.0.2.10" in text
+                      and "condition for the flaw is met" in text,
+                      f"two interfaces: the condition is named (was: {text[-160:]})")
+    one = dict(two, interfaces=[{"address": "192.0.2.10"}])
+    text = smbcheck.findings_signing_capabilities(only_gmac, one)[0]["text"]
+    failures += check("one interface" in text and "not ruled out" in text,
+                      "one interface: the condition is not ruled out")
+    empty = dict(two, interfaces=[])
+    text = smbcheck.findings_signing_capabilities(only_gmac, empty)[0]["text"]
+    failures += check("not determined" in text, "an empty interface list is not a no")
+    refused = {"reachable": True, "session": "guest", "interfaces": None,
+               "error": "interface query: STATUS_INVALID_DEVICE_REQUEST"}
+    text = smbcheck.findings_signing_capabilities(only_gmac, refused)[0]["text"]
+    failures += check("STATUS_INVALID_DEVICE_REQUEST" in text
+                      and "not offered" in text,
+                      "a refused query is read as Multichannel not offered")
+    logon = {"reachable": True, "session": None, "interfaces": None,
+             "error": "session setup: STATUS_LOGON_FAILURE"}
+    text = smbcheck.findings_signing_capabilities(only_gmac, logon)[0]["text"]
+    failures += check("could not be measured" in text
+                      and "STATUS_LOGON_FAILURE" in text,
+                      "a refused guest logon stays 'not measured' with the reason")
+    return failures
+
+
 def test_probe_against_a_local_server():
     """probe() asks both questions on the wire and keeps them apart."""
     print("Probe against a stand-in server")
@@ -438,7 +482,7 @@ def main():
                  test_probe_against_a_local_server, test_retry_after_an_empty_answer,
                  test_verdict, test_packet_with_contexts, test_samba_signing_answers,
                  test_signing_answer_cases, test_probe_signing_against_a_local_server,
-                 test_signing_verdict):
+                 test_signing_verdict, test_multichannel_verdict):
         failures += test()
     print("=== " + ("all good" if not failures else f"{failures} FAILURES"))
     return 1 if failures else 0

@@ -303,8 +303,50 @@ def probe_signing_capabilities(host, port=STANDARD_PORT, timeout=4):
     return result
 
 
-def findings_signing_capabilities(result):
-    """The signing algorithms an SMB server offers - and what follows for CVE-2026-126983."""
+def needs_multichannel(result):
+    """True when the signing offer alone decides the CVE question."""
+    result = result or {}
+    return (bool(result.get("reachable")) and result.get("dialect") == "3.1.1"
+            and result.get("signing_algorithms") == ["AES-128-GMAC"])
+
+
+# A server that does not offer Multichannel refuses the interface query with
+# one of these; anything else (a refused logon, a timeout) is "not measured".
+QUERY_REFUSED = ("STATUS_NOT_SUPPORTED", "STATUS_INVALID_DEVICE_REQUEST",
+                 "STATUS_FS_DRIVER_REQUIRED")
+
+
+def _multichannel_sentence(multichannel):
+    """One sentence from the interface query - what it proves, and what not."""
+    multichannel = multichannel or {}
+    error = str(multichannel.get("error") or "")
+    interfaces = multichannel.get("interfaces")
+    if interfaces is None:
+        if any(name in error for name in QUERY_REFUSED):
+            return (" SMB Multichannel: the server refuses the interface list (" + error
+                    + ") - Multichannel is not offered, and without it the flaw cannot "
+                      "be triggered.")
+        return (" SMB Multichannel could not be measured: "
+                + (error or "no reason given") + ".")
+    if not interfaces:
+        return (" SMB Multichannel: the server answers the interface query but names no "
+                "interface - the state is not determined.")
+    addresses = [str(entry.get("address") or "?") for entry in interfaces]
+    if len(interfaces) == 1:
+        return (" SMB Multichannel: the server announces one interface (" + addresses[0]
+                + "). A second connection over the same NIC (RSS) is still possible - the "
+                  "condition is not ruled out.")
+    return (" SMB Multichannel: the server announces " + str(len(interfaces))
+            + " interfaces (" + ", ".join(addresses) + ") - the condition for the flaw is "
+              "met: a second connection can be bound to the session.")
+
+
+def findings_signing_capabilities(result, multichannel=None):
+    """The signing algorithms an SMB server offers - and what follows for CVE-2026-126983.
+
+    `multichannel` is the result of smbchannel.query for the same host, or None
+    when the question did not arise (any signing offer other than GMAC alone).
+    """
     result = result or {}
     check = "smb-signing-algorithms"
     if not result.get("reachable"):
@@ -336,13 +378,16 @@ def findings_signing_capabilities(result):
             text = ("SMB 3.1.1 offers only AES-128-GMAC for signing; SMB encryption is "
                     "offered (" + ", ".join(ciphers) + ")." + tail
                     + " Mitigation: require SMB encryption on the share, or remove "
-                    "AES-128-GMAC from the signing order. Whether encryption is required "
-                    "and whether Multichannel is on is not measured.")
+                      "AES-128-GMAC from the signing order.")
         else:
             text = ("SMB 3.1.1 offers only AES-128-GMAC for signing and no SMB "
                     "encryption." + tail
                     + " Mitigation: switch Multichannel off or remove AES-128-GMAC from "
-                    "the signing order. Whether Multichannel is on is not measured.")
+                      "the signing order.")
+        if multichannel is None:
+            text += " Whether Multichannel is on is not measured."
+        else:
+            text += _multichannel_sentence(multichannel)
         return [{"check": check, "severity": "notice", "text": text}]
     text = "SMB 3.1.1 offers signing algorithms " + ", ".join(algorithms)
     if ciphers:

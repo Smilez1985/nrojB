@@ -59,6 +59,9 @@ class Zaehler:
         self.signing_antwort = {"reachable": True, "dialect": "3.1.1",
                                 "signing_algorithms": ["AES-128-CMAC", "AES-128-GMAC"],
                                 "encryption_ciphers": ["AES-128-GCM"], "error": ""}
+        self.channel_aufrufe = []
+        self.channel_antwort = {"host": "x", "port": 445, "reachable": True,
+                                "session": "guest", "interfaces": [], "error": ""}
         self.smb2_aufrufe = []
         self.smb2_antwort = {"host": "x", "port": 445, "reachable": True, "error": "",
                              "tool": True, "signing": "possible", "dialects": {},
@@ -103,6 +106,10 @@ class Zaehler:
         self.signing_aufrufe.append((host, port))
         return json.loads(json.dumps(self.signing_antwort))
 
+    def channel(self, host, port=445, timeout=4):
+        self.channel_aufrufe.append((host, port))
+        return json.loads(json.dumps(self.channel_antwort))
+
     def smb2(self, host, port=445, timeout=30):
         self.smb2_aufrufe.append((host, port))
         return json.loads(json.dumps(self.smb2_antwort))
@@ -129,6 +136,7 @@ class Zaehler:
 def mit_ersatz(zaehler):
     checker.smbcheck.probe = zaehler.smb
     checker.smbcheck.probe_signing_capabilities = zaehler.signing
+    checker.smbchannel.query = zaehler.channel
     checker.smbguest.probe = zaehler.guest
     checker.nsecheck.probe_smb2_security = zaehler.smb2
     checker.nsecheck.probe_smb2_capabilities = zaehler.caps
@@ -368,6 +376,24 @@ def test_nur_gmac_ist_notice():
                      "die Algorithmen stehen in measured")
     fehler += pruefe([a[1] for a in zaehler.signing_aufrufe] == [445],
                      "die 3.1.1-Aushandlung laeuft einmal ueber 445")
+    fehler += pruefe([a[1] for a in zaehler.channel_aufrufe] == [445],
+                     "die Gastsitzung fuer Multichannel wird genau einmal gefragt")
+    fehler += pruefe("Multichannel" in zeile[0]["text"]
+                     and "not determined" in zeile[0]["text"],
+                     "die leere Interface-Liste steht im Urteil")
+    return fehler
+
+def test_cmac_ohne_gastsitzung():
+    """CMAC neben GMAC: die Multichannel-Frage stellt sich nicht, keine Sitzung."""
+    fehler = 0
+    zaehler = Zaehler()
+    mit_ersatz(zaehler)
+    zeilen = checker.pruefe_host("192.0.2.20", ["445"])
+    zeile = [z for z in zeilen if z["check"] == "smb-signing-algorithms"]
+    fehler += pruefe(bool(zeile) and zeile[0]["severity"] == "ok",
+                     f"CMAC neben GMAC ist ok (war: {zeile})")
+    fehler += pruefe(not zaehler.channel_aufrufe,
+                     "keine Gastsitzung, wo sie nichts entscheidet")
     return fehler
 
 def test_tls_ciphers_landen_als_eigene_zeile():
@@ -413,7 +439,7 @@ def main():
                  test_gastzugriff_landet_als_eigene_zeile,
                  test_http_methods_auffaellig_sind_notice,
                  test_smb_abgleich_widerspruch_ist_notice,
-                 test_nur_gmac_ist_notice,
+                 test_nur_gmac_ist_notice, test_cmac_ohne_gastsitzung,
                  test_tls_ciphers_landen_als_eigene_zeile, test_verdrahtung):
         print(f"\n{test.__name__} - {(test.__doc__ or '').strip()}")
         fehler += test()
